@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "clojure-mcp": {
+      "command": "clojure",
+      "args": [
+        "-Tmcp",
+        "start",
+        ":config-profile",
+        ":cli-assist"
+      ],
+      "exposure": "direct",
+      "description": "Structural Clojure editing plus live REPL eval"
+    }
+  }
+}
