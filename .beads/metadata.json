@@ -1,0 +1,7 @@
+{
+  "database": "dolt",
+  "backend": "dolt",
+  "dolt_mode": "embedded",
+  "dolt_database": "cards",
+  "project_id": "e3374c8d-c893-41fc-973c-921993331071"
+}
