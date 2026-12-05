@@ -1,0 +1,49 @@
+name: SQL Tests
+
+on:
+  push:
+    branches: [ "main", "develop" ]
+    paths: [ "supabase/**", ".github/workflows/sql-tests.yml" ]
+  pull_request:
+    branches: [ "main", "develop" ]
+    paths: [ "supabase/**", ".github/workflows/sql-tests.yml" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Supabase migrations and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Setup Supabase CLI
+      uses: supabase/setup-cli@v1
+      with:
+        version: latest
+
+    # No secrets needed: the ephemeral local stack replays supabase/migrations
+    # from scratch, so this tests exactly what is committed. Never points at
+    # prod; cloud verification happens on preview branches before merging.
+    - name: Start local Supabase stack
+      run: supabase start
+
+    - name: Run SQL test suites
+      run: |
+        export PGDATABASE=postgres PGUSER=postgres PGPASSWORD=postgres PGHOST=127.0.0.1 PGPORT=54322
+        fail=0
+        for f in supabase/tests/*.sql; do
+          echo "=== $f"
+          out=$(psql -v ON_ERROR_STOP=1 -f "$f" 2>&1) || { echo "$out"; fail=1; continue; }
+          echo "$out" | grep -E "NOTICE|FAIL" || true
+          if echo "$out" | grep -q '^ FAIL'; then fail=1; fi
+        done
+        exit $fail
+
+    - name: Stop local Supabase stack
+      if: always()
+      run: supabase stop
