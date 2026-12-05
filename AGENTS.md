@@ -125,9 +125,27 @@ With timeout (milliseconds)
 The REPL session persists between evaluations - namespaces and state are maintained.
 Always use `:reload` when requiring namespaces to pick up changes.
 
-# Clojure Parenthesis Repair
+# Clojure Structural Editing
 
-The command `clj-paren-repair` is installed on your path.
+Route ALL `.clj` edits through the `clojure-mcp` MCP server (`:cli-assist`
+profile: `clojure_edit`, `clojure_edit_replace_sexp`, `clojure_eval`,
+`paren_repair`). These edit by form/symbol, not text spans, so parens
+can't break. Use plain file editing only for non-Clojure files.
+
+- Whole form: `clojure_edit` with `file_path`, `form_identifier` (symbol
+  name), `form_type` (`defn`/`def`/etc.), `operation` (`replace` /
+  `insert_before` / `insert_after`), `content` (new form).
+- Inner sexp: `clojure_edit_replace_sexp` with `file_path`, `match_form`,
+  `new_form` — no line numbers, no old-text matching.
+- Verify by evaluating: `clojure_eval` against the project's nREPL
+  (`clj-nrepl-eval -p <port> "..."` is the shell fallback).
+
+Setup: project entry lives in `.pi/mcp.json`
+(`pi mcp add -l clojure-mcp --exposure direct -- clojure -Tmcp start
+:config-profile :cli-assist`); it loads once the project is trusted.
+A matching global entry exists as fallback until then.
+
+Safety valve: the command `clj-paren-repair` is installed on your path.
 
 Examples:
 `clj-paren-repair <files>`
@@ -264,6 +282,8 @@ unexpectedly, verify with: count vars carrying `:test` metadata, e.g.
 - Keep side effects in `kadi.db` and `kadi.handlers`
 - Run tests after changes: `clj -M:test`
 - All state transitions must go through `apply-action`
+- All `.clj` edits go through `clojure_edit` / `clojure_edit_replace_sexp`
+  (see Clojure Structural Editing above), never plain text editing
 
 ### Adding New Card Effects
 
