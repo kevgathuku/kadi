@@ -34,7 +34,10 @@ jobs:
 
     - name: Run SQL test suites
       run: |
-        export PGDATABASE=postgres PGUSER=postgres PGPASSWORD=postgres PGHOST=127.0.0.1 PGPORT=54322
+        # Ports mirror supabase/config.jsonc (shifted to 553xx: another
+        # Supabase project owns the 543xx defaults on dev machines; CI
+        # inherits the same config, so the stack comes up on 55322 there too).
+        export PGDATABASE=postgres PGUSER=postgres PGPASSWORD=postgres PGHOST=127.0.0.1 PGPORT=55322
         fail=0
         for f in supabase/tests/*.sql; do
           echo "=== $f"
