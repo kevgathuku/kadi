@@ -75,11 +75,13 @@
     },
 
     "seed": {
-      // If enabled, seeds the database after migrations during a db reset.
-      "enabled": true,
+      // No seed data: decks are generated per game by shuffled_deck(),
+      // there are no reference tables, and tests self-fixture. Disabled
+      // so resets stay silent.
+      "enabled": false,
       // Specifies an ordered list of seed files to load during db reset.
       // Supports glob patterns relative to supabase directory: "./seeds/*.sql"
-      "sql_paths": ["./seed.sql"]
+      "sql_paths": []
     },
 
     "network_restrictions": {
