@@ -34,6 +34,18 @@ clj -M:run
 
 Visit [`localhost:3000`](http://localhost:3000) in your browser.
 
+### Running the Frontend (ClojureScript)
+
+```bash
+npm install                    # JS deps (supabase-js, react) — once
+npx shadow-cljs watch app      # rebuild on change
+python3 -m http.server 8901 --directory public   # serve in another terminal
+```
+
+Visit [`localhost:8901`](http://localhost:8901) in your browser. Supabase
+credentials are baked at compile time via `:closure-defines` in
+`shadow-cljs.edn`. `npm test` runs the shared game-logic suites under Node.
+
 ### Docker
 
 ```bash
