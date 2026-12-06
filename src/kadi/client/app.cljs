@@ -10,7 +10,7 @@
             [kadi.client.db :as db]))
 
 (defonce app-state
-  (r/atom {:view :loading :user-id nil :email nil :email-input ""
+  (r/atom {:view :loading :user-id nil :email nil :username nil :email-input "" :username-input ""
            :notice nil :game nil :hand [] :my-status "normal" :my-seat 0
            :player-count 1 :selected #{} :code "" :declare? false :maintain? false}))
 
@@ -103,7 +103,7 @@
             (when-let [ch @channel]
               (.removeChannel db/client ch)
               (reset! channel nil))
-            (reset! app-state {:view :signin :user-id nil :email nil :email-input ""
+            (reset! app-state {:view :signin :user-id nil :email nil :username nil :email-input "" :username-input ""
                                :notice nil :game nil :hand [] :my-status "normal"
                                :my-seat 0 :player-count 1
                                :selected #{} :code "" :declare? false :maintain? false}))))
@@ -149,50 +149,98 @@
 
 ;; -- auth state ---------------------------------------------------------------
 
+(defn do-set-username! [username]
+  (let [u (.trim (or username ""))]
+    (if (< (count u) 3)
+      (swap! app-state assoc :notice "Username must be at least 3 characters")
+      (unwrap (-> db/client (.from "profiles")
+                  (.upsert (clj->js {:id (:user-id @app-state) :username u})))
+              (fn [_] (swap! app-state assoc :username u :username-input "" :view :lobby))))))
+
+(defn fetch-profile! [user-id]
+  "Load the profile for a signed-in user. No row -> prompt for a username."
+  (unwrap (-> db/client (.from "profiles") (.select "*") (.eq "id" user-id) (.maybeSingle))
+          (fn [profile]
+            (if profile
+              (swap! app-state assoc :username (:username profile) :view :lobby)
+              (swap! app-state assoc :view :choose-username)))))
+
 (defn init-auth! []
   (unwrap (.getSession (.-auth db/client))
           (fn [session]
             (let [user (:user session)]
-              (swap! app-state assoc
-                     :user-id (:id user) :email (:email user)
-                     :view (if user :lobby :signin)))))
+              (if user
+                (do (swap! app-state assoc :user-id (:id user) :email (:email user))
+                    (fetch-profile! (:id user)))
+                (swap! app-state assoc :user-id nil :email nil :view :signin)))))
   (.onAuthStateChange
    (.-auth db/client)
-   (fn [_event session]
+   (fn [event session]
      (let [session (js->clj session :keywordize-keys true)
            user (:user session)]
-       (if user
-         (swap! app-state assoc :user-id (:id user) :email (:email user)
-                :view (let [v (:view @app-state)] (if (= v :loading) :lobby v)))
+       (cond
+         user
+         ;; Only act on a fresh sign-in; INITIAL_SESSION is handled by
+         ;; getSession above, and TOKEN_REFRESHED must not reset :view
+         ;; mid-game.
+         (when (= "SIGNED_IN" event)
+           (swap! app-state assoc :user-id (:id user) :email (:email user))
+           (fetch-profile! (:id user)))
+         :else
          ;; No session: just show sign-in. NEVER call do-signout! here —
          ;; signOut fires another auth event, and calling it on every null
          ;; session (e.g. INITIAL_SESSION when logged out) is an infinite
          ;; loop that pegs the main thread and freezes the page.
-         (swap! app-state assoc :user-id nil :email nil :view :signin))))))
+         (swap! app-state assoc :user-id nil :email nil :username nil :view :signin))))))
 
 ;; -- views (backend class names from game.css) -----------------------------------
 
 (defn layout [title & body]
-  [:div
-   [:nav [:a {:href "#"} "Kadi"]
-    (when (:email @app-state)
-      [:span (:email @app-state) " "
-       [:a {:href "#" :on-click (fn [e] (.preventDefault e) (do-signout!))} "Sign out"]])]
-   (when-let [n (:notice @app-state)]
-     [:div.flash.flash-info n])
-   (into [:div] (concat [[:h2 {:style {:text-transform "uppercase"}} title]] body))])
+  (let [{:keys [email username]} @app-state]
+    [:div
+     [:nav
+      [:div.flex-row
+       [:a {:href "#"} [:strong "Kadi"]]]
+      (if email
+        [:div
+         [:span (str "Hi, " (or username email) " ")]
+         [:form {:class "inline"}
+          [:button.btn.btn-secondary {:type "button" :on-click do-signout!} "Sign out"]]]
+        [:a.btn.btn-primary {:href "#"
+                             :on-click #(swap! app-state assoc :view :signin)} "Sign in"])]
+     (when-let [n (:notice @app-state)]
+       [:div.flash.flash-info n])
+     (into [:div] body)]))
 
 (defn signin-view []
   (let [email (:email-input @app-state)]
-    [layout "Sign in"
+    [layout "Sign In"
      [:div.card
-      [:p "Kadi is a multiplayer card game. Sign in with email; no password."]
+      [:h2 "Sign in to Kadi"]
+      [:p "Enter your email and we'll send you a sign-in link."]
       [:div.form-group
-       [:label "Email"]
-       [:input {:type "email" :placeholder "you@example.com" :value email
+       [:label {:for "email"} "Email"]
+       [:input {:type "email" :id "email" :name "email"
+                :placeholder "you@example.com" :value email
+                :autofocus true
                 :on-change #(swap! app-state assoc :email-input (-> % .-target .-value))}]]
       [:button.btn.btn-primary {:on-click #(do-signin! (:email-input @app-state))}
        "Send sign-in link"]]]))
+
+(defn choose-username-view []
+  (let [username-input (:username-input @app-state)]
+    [layout "Choose a username"
+     [:div.card
+      [:h2 "Choose a username"]
+      [:p "Pick a name other players will see. 3+ characters, unique."]
+      [:div.form-group
+       [:label {:for "username"} "Username"]
+       [:input {:type "text" :id "username" :name "username"
+                :placeholder "alice" :value username-input
+                :autofocus true
+                :on-change #(swap! app-state assoc :username-input (-> % .-target .-value))}]]
+      [:button.btn.btn-primary {:on-click #(do-set-username! (:username-input @app-state))}
+       "Save username"]]]))
 
 (defn lobby-view []
   (let [code (:code @app-state)]
@@ -305,6 +353,7 @@
     (case view
       :loading [:p.loading "Loading…"]
       :signin [signin-view]
+      :choose-username [choose-username-view]
       :lobby [lobby-view]
       :game [game-view]
       [:p "Unknown view"])))
