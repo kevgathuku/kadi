@@ -45,6 +45,7 @@ Thumbs.db
 # Node / shadow-cljs
 node_modules/
 .shadow-cljs/
+public/js/
 
 # Logs
 *.log

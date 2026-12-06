@@ -3,8 +3,21 @@
 ;; server) and JVM-only tests stay .clj and are invisible to this build:
 ;; :ns-regexp selects only the two portable test namespaces.
 {:source-paths ["src" "test"]
- :dependencies [[metosin/malli "0.16.1"]]
+ :dependencies [[metosin/malli "0.16.1"]
+                [reagent "2.0.1"]]
+ ;; 8080 is taken by a local nginx on dev machines; the app server lives here.
+ :devtools {:http-root "public" :http-port 8901}
  :builds
  {:test {:target :node-test
          :output-to "target/node-test.js"
-         :ns-regexp "kadi\\.(game-test|validation-test)"}}}
+         :ns-regexp "kadi\\.(game-test|validation-test)"}
+  :app {:target :browser
+         :output-dir "public/js"
+         :asset-path "/js"
+         ;; Public-safe values (publishable key ships in client bundles by
+         ;; design; RLS is the boundary). One project = one set.
+         ;; NOTE: keys must be strings. Symbol keys get comp/munge applied,
+         ;; which rewrites / as _SLASH_ and never matches the goog.define id.
+         :closure-defines {"kadi.client.config.SUPABASE_URL" "https://fpnkujujbryatmdgubpd.supabase.co"
+                           "kadi.client.config.SUPABASE_ANON_KEY" "sb_publishable_P47yP7rlcSxf37iM24fLLg_w35Cl1QJ"}
+         :modules {:main {:init-fn kadi.client.app/init}}}}}
