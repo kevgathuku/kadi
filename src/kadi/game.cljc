@@ -46,8 +46,8 @@
 
    ;; Game metadata
    :status :lobby
-   :meta {:created-at (java.time.Instant/now)
-          :updated-at (java.time.Instant/now)}})
+   :meta {:created-at (schema/now)
+          :updated-at (schema/now)}})
 
 ;; =============================================================================
 ;; Player Management
@@ -480,7 +480,7 @@
       v
       {:ok (-> state
                (add-player-metadata player*)
-               (update-in [:meta :updated-at] (constantly (java.time.Instant/now))))})))
+               (update-in [:meta :updated-at] (constantly (schema/now))))})))
 
 ;; Compatibility helper: returns plain state on success, {:error "..."} on failure.
 (defn add-player [state player]
@@ -504,7 +504,7 @@
                                 :cards-per-player cards-per-player
                                 :deck deck
                                 :starting-card starting-card
-                                :timestamp (java.time.Instant/now)})})))
+                                :timestamp (schema/now)})})))
 
 (defn validate-draw [state player-id]
   (cond
@@ -521,7 +521,7 @@
       {:ok (apply-action state {:type :draw-card
                                 :player-id player-id
                                 :maintain-kadi? maintain-kadi?
-                                :timestamp (java.time.Instant/now)})})))
+                                :timestamp (schema/now)})})))
 
 (defn validate-play-cards [state player-id cards]  (cond
     (not= :live (game-status state)) {:error "Game is not live"}
@@ -539,7 +539,7 @@
                                   :player-id player-id
                                   :cards cards
                                   :declare-kadi? declare-kadi?
-                                  :timestamp (java.time.Instant/now)})}
+                                  :timestamp (schema/now)})}
         {:error (:reason v)}))))
 
 (defn validate-select-suit [state suit]
@@ -556,7 +556,7 @@
       v
       {:ok (apply-action state {:type :select-suit
                                 :suit suit
-                                :timestamp (java.time.Instant/now)})})))
+                                :timestamp (schema/now)})})))
 
 (defn validate-answer [state player-id]
   (cond
@@ -572,7 +572,7 @@
       v
       {:ok (apply-action state {:type :answer-question
                                 :player-id player-id
-                                :timestamp (java.time.Instant/now)})})))
+                                :timestamp (schema/now)})})))
 
 (defn validate-accept-penalty [state player-id]
   (cond
@@ -588,7 +588,7 @@
       v
       {:ok (apply-action state {:type :accept-penalty
                                 :player-id player-id
-                                :timestamp (java.time.Instant/now)})})))
+                                :timestamp (schema/now)})})))
 
 ;; =============================================================================
 ;; Event Replay (apply-action assumes events are valid)

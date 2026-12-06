@@ -1,0 +1,12 @@
+{
+  "name": "kadi",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Kadi multiplayer card game - ClojureScript client (see cards-qxk.2)",
+  "scripts": {
+    "test": "shadow-cljs compile test && node target/node-test.js"
+  },
+  "devDependencies": {
+    "shadow-cljs": "3.2.1"
+  }
+}

@@ -4,11 +4,18 @@
             [kadi.game :as game]
             [kadi.cards :as cards]
             [kadi.schema :as schema]
-            [jsonista.core :as json]))
+            #?(:clj [jsonista.core :as json])))
 
 ;; =============================================================================
 ;; Test Helpers
 ;; =============================================================================
+
+(defn fixed-ts
+  "Fixed timestamp for replay tests. Instant on JVM, js/Date in CLJS;
+   threaded opaquely through events, never compared."
+  []
+  #?(:clj (java.time.Instant/parse "2026-01-01T00:00:00Z")
+     :cljs (js/Date. "2026-01-01T00:00:00Z")))
 
 (defn make-test-game
   "Create a game with two players for testing."
@@ -807,9 +814,13 @@
 
 ;; =============================================================================
 ;; JSON Roundtrip Tests (Bug Fix: String to Keyword Conversion)
+;; JVM-only: jsonista has no CLJS counterpart here; browser JSON goes
+;; through js/JSON (covered by .3). The whole block is skipped under CLJS.
 ;; =============================================================================
 
-(deftest penalty-effect-json-roundtrip
+#?(:clj
+   (do
+    (deftest penalty-effect-json-roundtrip
   (testing "penalty-type converts from string to keyword after JSON roundtrip"
     (let [game (-> (make-test-game)
                    (update :effects conj {:type :penalty :penalty-type :two}))
@@ -875,6 +886,8 @@
           draw-count (case (:penalty-type penalty-effect) :two 2 :three 3 0)]
       (is (= 3 draw-count)
           "draw count should be 3, not 0"))))
+   ;; end JSON roundtrip block
+   ))
 
 ;; =============================================================================
 ;; Ace Blocks Penalty Tests (Bug Fix: No Suit Selection When Blocking)
@@ -1392,7 +1405,7 @@
                                               :player-id 1
                                               :cards [card]
                                               :declare-kadi? false
-                                              :timestamp (java.time.Instant/parse "2026-01-01T00:00:00Z")})]
+                                              :timestamp (fixed-ts)})]
       (is (some? via-cmd) "cmd should succeed")
       (is (= (dissoc via-apply :meta) (dissoc via-cmd :meta))
           "states should match apart from :meta/updated-at timestamps"))))
@@ -1405,7 +1418,7 @@
 
 (deftest all-actions-cmd-apply-parity-test
   (testing "every cmd delegates to its apply-action method: identical states"
-    (let [ts (java.time.Instant/parse "2026-01-01T00:00:00Z")
+    (let [ts (fixed-ts)
           no-meta #(dissoc % :meta)]
       (testing "draw-card"
         (let [state (make-test-game)
@@ -1454,7 +1467,7 @@
 
 (deftest start-game-cmd-apply-parity-test
   (testing "start-game-cmd delegates to apply-action, preserving cards-per-player"
-    (let [ts (java.time.Instant/parse "2026-01-01T00:00:00Z")
+    (let [ts (fixed-ts)
           base (-> (game/new-game "TEST")
                    (#(:ok (game/join-player % {:id 1 :name "Alice"})))
                    (#(:ok (game/join-player % {:id 2 :name "Bob"}))))
@@ -1473,7 +1486,7 @@
 
 (deftest start-game-zones-verbatim-test
   (testing "apply-action :start-game with stored :zones reuses them exactly"
-    (let [ts (java.time.Instant/parse "2026-01-01T00:00:00Z")
+    (let [ts (fixed-ts)
           base (-> (game/new-game "TEST")
                    (#(:ok (game/join-player % {:id 1 :name "Alice"})))
                    (#(:ok (game/join-player % {:id 2 :name "Bob"}))))
