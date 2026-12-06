@@ -41,7 +41,9 @@ npm install               # JS deps (supabase-js, react) — once
 npx shadow-cljs watch app # builds, serves public/ on :8901, hot-reloads
 ```
 
-Visit [`localhost:8901`](http://localhost:8901) in your browser. Supabase
+Visit [`localhost:8901/index.html`](http://localhost:8901/index.html) in your
+browser (the dev server has no directory index, so the filename is required;
+production hosts serve `/` normally). Supabase
 credentials are baked at compile time via `:closure-defines` in
 `shadow-cljs.edn`. `npm test` runs the shared game-logic suites under Node.
 

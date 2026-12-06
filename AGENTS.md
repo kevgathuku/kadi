@@ -79,11 +79,13 @@ npm install               # Install JS deps (supabase-js, react)
 npx shadow-cljs watch app # Builds, serves public/ on :8901, hot-reloads
 ```
 
-Open http://localhost:8901 (`:dev-http` in `shadow-cljs.edn`; :8901 because
-a local nginx owns :8080). The app needs `SUPABASE_URL`/`SUPABASE_ANON_KEY`
-baked at compile time via `:closure-defines` in `shadow-cljs.edn`
-(public-safe values; RLS is the boundary). `npm test` runs the shared
-`kadi.game`/`kadi.validation` suites under Node.
+Open http://localhost:8901/index.html (`:dev-http` in `shadow-cljs.edn`;
+:8901 because a local nginx owns :8080; the dev server has no directory
+index, so the filename is required). The app needs
+`SUPABASE_URL`/`SUPABASE_ANON_KEY` baked at compile time via
+`:closure-defines` in `shadow-cljs.edn` (public-safe values; RLS is the
+boundary). `npm test` runs the shared `kadi.game`/`kadi.validation`
+suites under Node.
 
 ### Testing
 
