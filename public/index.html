@@ -9,5 +9,21 @@
 <body>
   <div id="app"><p>Loading Kadi…</p></div>
   <script src="/js/main.js"></script>
+  <script>
+    // Boot probe: if the CLJS init never ran (stale bundle, JS error),
+    // say so instead of sitting on "Loading…" forever.
+    window.addEventListener('load', function () {
+      setTimeout(function () {
+        if (!window.__kadi_booted) {
+          document.getElementById('app').innerHTML =
+            '<div class="card"><h2>App failed to start</h2>' +
+            '<p>Open devtools console for the error. Usual causes: a stale ' +
+            'bundle (rebuild: <code>rm -rf .shadow-cljs target public/js ' +
+            '&& npx shadow-cljs watch app</code>, then hard-refresh), or a ' +
+            'blocked CDN/script request.</p></div>';
+        }
+      }, 5000);
+    });
+  </script>
 </body>
 </html>

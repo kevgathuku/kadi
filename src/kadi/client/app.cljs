@@ -311,6 +311,7 @@
   (rdom/render [root] (.getElementById js/document "app")))
 
 (defn init []
+  (set! (.-__kadi_booted js/window) true)
   (when (or (empty? config/supabase-url) (empty? config/supabase-anon-key))
     (swap! app-state assoc :notice "Missing SUPABASE_URL / SUPABASE_ANON_KEY at build time."))
   (init-auth!)
