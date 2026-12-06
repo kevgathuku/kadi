@@ -284,6 +284,9 @@ unexpectedly, verify with: count vars carrying `:test` metadata, e.g.
 - All state transitions must go through `apply-action`
 - All `.clj` edits go through `clojure_edit` / `clojure_edit_replace_sexp`
   (see Clojure Structural Editing above), never plain text editing
+- Pure namespaces (`cards`, `validation`, `schema`, `game`) are `.cljc`,
+  shared by the JVM server and the ClojureScript client; keep them free
+  of platform interop (use `schema/now`, reader conditionals only at the edges)
 
 ### Adding New Card Effects
 

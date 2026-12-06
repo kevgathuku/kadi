@@ -1,0 +1,10 @@
+;; cards-qxk.2: compile the pure game namespaces (now .cljc) plus their
+;; tests to Node and run them. JVM-only namespaces (db, handlers, views,
+;; server) and JVM-only tests stay .clj and are invisible to this build:
+;; :ns-regexp selects only the two portable test namespaces.
+{:source-paths ["src" "test"]
+ :dependencies [[metosin/malli "0.16.1"]]
+ :builds
+ {:test {:target :node-test
+         :output-to "target/node-test.js"
+         :ns-regexp "kadi\\.(game-test|validation-test)"}}}

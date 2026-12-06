@@ -26,6 +26,11 @@
    mt/string-transformer
    string->keyword-transformer))
 
+(defn now
+  "Platform timestamp for event metadata. Instant on JVM, js/Date in CLJS."
+  []
+  #?(:clj (java.time.Instant/now) :cljs (js/Date.)))
+
 ;; =============================================================================
 ;; Domain Schemas
 ;; =============================================================================
@@ -263,8 +268,8 @@
                    :zones {:deck [] :played-stack [] :hands {}}
                    :effects []
                    :short-code "ABC123"
-                   :meta {:created-at (java.time.Instant/now)
-                          :updated-at (java.time.Instant/now)}
+                   :meta {:created-at (now)
+                          :updated-at (now)}
                    :game/ruleset "kadi"
                    :game/version 1})
 
@@ -276,7 +281,7 @@
                   :zones {:deck [] :played-stack [] :hands {}}
                   :effects []
                   :short-code "ABC123"
-                  :meta {:created-at (java.time.Instant/now)
-                         :updated-at (java.time.Instant/now)}
+                  :meta {:created-at (now)
+                         :updated-at (now)}
                   :game/ruleset :kadi
                   :game/version 1}))

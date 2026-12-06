@@ -42,6 +42,10 @@ Thumbs.db
 # Test output
 .kaocha/
 
+# Node / shadow-cljs
+node_modules/
+.shadow-cljs/
+
 # Logs
 *.log
 .claude/settings.local.json
