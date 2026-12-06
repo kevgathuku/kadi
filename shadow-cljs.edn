@@ -19,6 +19,9 @@
          ;; design; RLS is the boundary). One project = one set.
          ;; NOTE: keys must be strings. Symbol keys get comp/munge applied,
          ;; which rewrites / as _SLASH_ and never matches the goog.define id.
+         ;; kadi.build-hooks/check-config fails the build if these go blank.
          :closure-defines {"kadi.client.config.SUPABASE_URL" "https://fpnkujujbryatmdgubpd.supabase.co"
                            "kadi.client.config.SUPABASE_ANON_KEY" "sb_publishable_P47yP7rlcSxf37iM24fLLg_w35Cl1QJ"}
+         ;; Runs in :configure (stage comes from the defn metadata).
+         :build-hooks [[kadi.build-hooks/check-config]]
          :modules {:main {:init-fn kadi.client.app/init}}}}}

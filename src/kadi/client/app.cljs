@@ -296,7 +296,7 @@
            [:span.kadi-toggle-text-sm "Declare Kadi on this play"]])])
      [:details [:summary "Debug state"] [:pre (str game)]]]))
 
-(defn root []
+(defn root-view []
   (let [{:keys [view]} @app-state]
     (case view
       :loading [:p.loading "Loading…"]
@@ -307,8 +307,15 @@
 
 ;; -- entry --------------------------------------------------------------------
 
+(defonce react-root (atom nil))
+
 (defn ^:dev/after-load start []
-  (rdom/render [root] (.getElementById js/document "app")))
+  (let [container (.getElementById js/document "app")
+        root (or @react-root (reset! react-root (rdom/create-root container)))]
+    ;; NOTE: rdom/render takes [root element], not [element container].
+    ;; Swapping them fails with "root.render is not a function" and the app
+    ;; sits on Loading... forever (caught headless via jsdom, 2026-12-06).
+    (rdom/render root [root-view])))
 
 (defn init []
   (set! (.-__kadi_booted js/window) true)
