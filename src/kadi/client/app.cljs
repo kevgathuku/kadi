@@ -164,7 +164,11 @@
        (if user
          (swap! app-state assoc :user-id (:id user) :email (:email user)
                 :view (let [v (:view @app-state)] (if (= v :loading) :lobby v)))
-         (do-signout!))))))
+         ;; No session: just show sign-in. NEVER call do-signout! here —
+         ;; signOut fires another auth event, and calling it on every null
+         ;; session (e.g. INITIAL_SESSION when logged out) is an infinite
+         ;; loop that pegs the main thread and freezes the page.
+         (swap! app-state assoc :user-id nil :email nil :view :signin))))))
 
 ;; -- views (backend class names from game.css) -----------------------------------
 
