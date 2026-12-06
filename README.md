@@ -37,9 +37,8 @@ Visit [`localhost:3000`](http://localhost:3000) in your browser.
 ### Running the Frontend (ClojureScript)
 
 ```bash
-npm install                    # JS deps (supabase-js, react) — once
-npx shadow-cljs watch app      # rebuild on change
-python3 -m http.server 8901 --directory public   # serve in another terminal
+npm install               # JS deps (supabase-js, react) — once
+npx shadow-cljs watch app # builds, serves public/ on :8901, hot-reloads
 ```
 
 Visit [`localhost:8901`](http://localhost:8901) in your browser. Supabase

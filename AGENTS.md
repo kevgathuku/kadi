@@ -76,12 +76,11 @@ clj -M:repl               # Start REPL with nREPL for editor connection
 
 ```bash
 npm install               # Install JS deps (supabase-js, react)
-npx shadow-cljs watch app # Rebuild on change (REPL on :9630, nREPL on random port)
-# serve public/ on :8901 in another terminal, e.g.:
-python3 -m http.server 8901 --directory public
+npx shadow-cljs watch app # Builds, serves public/ on :8901, hot-reloads
 ```
 
-Open http://localhost:8901. The app needs `SUPABASE_URL`/`SUPABASE_ANON_KEY`
+Open http://localhost:8901 (`:dev-http` in `shadow-cljs.edn`; :8901 because
+a local nginx owns :8080). The app needs `SUPABASE_URL`/`SUPABASE_ANON_KEY`
 baked at compile time via `:closure-defines` in `shadow-cljs.edn`
 (public-safe values; RLS is the boundary). `npm test` runs the shared
 `kadi.game`/`kadi.validation` suites under Node.

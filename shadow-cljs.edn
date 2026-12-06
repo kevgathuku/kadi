@@ -5,8 +5,9 @@
 {:source-paths ["src" "test"]
  :dependencies [[metosin/malli "0.16.1"]
                 [reagent "2.0.1"]]
- ;; 8080 is taken by a local nginx on dev machines; the app server lives here.
- :devtools {:http-root "public" :http-port 8901}
+ ;; 8080 is taken by a local nginx on dev machines; the shadow static
+ ;; server lives here instead. `watch` alone then serves + rebuilds.
+ :dev-http {8901 "public"}
  :builds
  {:test {:target :node-test
          :output-to "target/node-test.js"
