@@ -638,7 +638,7 @@
                [:p {:style {:margin 0 :font-weight "bold"}}
                 "⚠️ You are CARDLESS — you must draw a card first!"]]
               [:div.action-buttons
-               [:button.btn.btn-primary.btn-action {:on-click do-draw!} "Draw Card"]]]
+               [:button.btn.btn-primary.btn-action {:style {:flex 1} :on-click do-draw!} "Draw Card"]]]
 
              (= mode :answer)
              (list
@@ -649,7 +649,7 @@
                   (game-card->display c)])]
               [:div.action-area
                [:div.action-buttons
-                [:button.btn.btn-primary.btn-action {:on-click do-answer!} "Draw to Answer"]]])
+                [:button.btn.btn-primary.btn-action {:style {:flex 1} :on-click do-answer!} "Draw to Answer"]]])
 
              (= mode :select-suit)
              (list
