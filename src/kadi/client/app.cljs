@@ -622,9 +622,12 @@
            (if (= :suit-selected (:kind banner))
              (let [suit (:suit banner)
                    glyph (case suit :hearts "♥" :diamonds "♦" :clubs "♣" :spades "♠" "")
+                   glyph-class (if (#{:hearts :diamonds} suit) "suit-glyph-red" "suit-glyph-black")
                    suit-display (str glyph " " (str/capitalize (name suit)))]
                [:div.effect-banner.suit-selected
-                (str "🎴 Required suit: " suit-display)])
+                "🎴 Required suit: "
+                [:span {:class glyph-class} glyph]
+                (str " " (str/capitalize (name suit)))])
              [:div {:class (str "effect-banner " (name (:kind banner)))}
               (:text banner)]))
          (when top-card
@@ -682,10 +685,11 @@
               [:div.mt-2
                [:p {:style {:font-weight "500"}} "Select a suit:"]
                [:div.suit-picker
-                (for [[s glyph] [["S" "♠"] ["H" "♥"] ["D" "♦"] ["C" "♣"]]]
-                  ^{:key s}
-                  [:button.btn.btn-secondary {:on-click #(do-suit! s)}
-                   (str glyph " " (str/capitalize (name (keyword s))))])]])
+                (for [[id glyph label red?] [["H" "♥" "Hearts" true] ["D" "♦" "Diamonds" true] ["C" "♣" "Clubs" false] ["S" "♠" "Spades" false]]]
+                  ^{:key id}
+                  [:button {:class (str "btn btn-secondary " (if red? "suit-red-btn" "suit-black-btn"))
+                            :on-click #(do-suit! id)}
+                   (str glyph " " label)])]])
 
              :else
              [:div

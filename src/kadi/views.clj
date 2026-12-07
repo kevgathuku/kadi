@@ -339,9 +339,11 @@
   [{:keys [kind text suit]}]
   (when (not= :none kind)
     (if (= :suit-selected kind)
-      (let [suit-display (str (suit-symbol suit) " " (clojure.string/capitalize (name suit)))]
+      (let [red? (#{:hearts :diamonds} suit)]
         [:div.effect-banner.suit-selected
-         (str "🎴 Required suit: " suit-display)])
+         "🎴 Required suit: "
+         [:span {:class (if red? "suit-glyph-red" "suit-glyph-black")} (suit-symbol suit)]
+         (str " " (clojure.string/capitalize (name suit)))])
       [:div.effect-banner {:class (name kind)}
        text])))
 
@@ -351,10 +353,12 @@
   [:div.mt-2
    [:p {:style "font-weight: 500;"} "Select a suit:"]
    [:div.suit-picker
-    (for [suit [:hearts :diamonds :clubs :spades]]
+    (for [suit [:hearts :diamonds :clubs :spades]
+          :let [red? (#{:hearts :diamonds} suit)]]
       [:form {:method "post" :action (str "/games/" short-code "/select-suit")}
        [:input {:type "hidden" :name "suit" :value (name suit)}]
-       [:button.btn.btn-secondary {:type "submit"}
+       [:button {:class (str "btn btn-secondary " (if red? "suit-red-btn" "suit-black-btn"))
+                 :type "submit"}
         (str (suit-symbol suit) " " (clojure.string/capitalize (name suit)))]])]])
 
 (defn- kadi-toggle-inline
