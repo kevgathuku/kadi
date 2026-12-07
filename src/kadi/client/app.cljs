@@ -81,6 +81,17 @@
   (unwrap (.rpc db/client "get_deck_count" (clj->js {:p_game_id game-id}))
           (fn [count] (swap! app-state assoc :deck-count (or count 0)))))
 
+(defn refresh-hand-counts!
+  "Fetch hand counts for all players via RPC (cards stay hidden)."
+  [game-id]
+  (unwrap (.rpc db/client "get_hand_counts" (clj->js {:p_game_id game-id}))
+          (fn [rows]
+            (let [arr (if (array? rows) rows (clj->js rows))
+                  counts (into {} (map (fn [r] [(str (aget r "player_id"))
+                                                (aget r "hand_count")])
+                                      (array-seq arr)))]
+              (swap! app-state assoc :hand-counts counts)))))
+
 (defn refresh-count! [game-id]
   (unwrap (-> db/client (.from "game_players") (.select "player_id")
               (.eq "game_id" game-id))
@@ -114,6 +125,7 @@
               (swap! app-state assoc :game game :selected #{} :declare? false)
               (refresh-game! game-id)
               (refresh-pile! game-id)
+              (refresh-hand-counts! game-id)
               (refresh-count! game-id)
               (fetch-player-names! game-id)
               (subscribe-game! game-id)))))
@@ -509,15 +521,23 @@
    All player IDs are strings to match play-view's lookups.
    IMPORTANT: keys must be nested [:zones :hands] not :zones/hands —
    play-view uses (get-in state [:zones :hands ...])."
-  [game player-rows hands deck-count]
+  [game player-rows hands deck-count hand-counts]
   (let [players (mapv (fn [p] {:id (str (:player_id p))
                                :name (or (get-in p [:profiles :username])
                                          (str "Seat " (inc (:seat p))))
                                :status (keyword (or (:status p) "normal"))})
                       player-rows)
-        hands-map (into {} (map (fn [h] [(str (:player_id h))
-                                         (vec (keep db-card->game-card (:cards h)))])
-                                hands))
+        ;; Current user's hand: real cards. Other players: placeholder
+        ;; vector of correct length (cards hidden by RLS; play-view uses
+        ;; (count (get-hand ...)) for :hand-count).
+        my-cards (into {} (map (fn [h] [(str (:player_id h))
+                                        (vec (keep db-card->game-card (:cards h)))])
+                              hands))
+        hands-map (into {} (map (fn [p]
+                                  (let [pid (str (:player_id p))]
+                                    [pid (or (get my-cards pid)
+                                             (vec (repeat (get hand-counts pid 0) nil)))]))
+                                player-rows))
         state-json (:state game)
         current-id (str (:current_player_id game))
         current-idx (or (first (keep-indexed
@@ -576,7 +596,7 @@
 
 (defn game-view []
   (let [{:keys [game player-rows hand user-id selected declare? maintain?]} @app-state
-        state (build-game-state game player-rows [{:player_id user-id :cards hand}] (:deck-count @app-state))
+        state (build-game-state game player-rows [{:player_id user-id :cards hand}] (:deck-count @app-state) (:hand-counts @app-state))
         vm (game/play-view state (str user-id))
         {:keys [my-turn? finished? winner-name current-name top-card deck-count
                 direction banner penalty? penalty-draw-count players my-hand
