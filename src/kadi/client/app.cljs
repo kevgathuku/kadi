@@ -189,6 +189,12 @@
                  "H" :hearts "D" :diamonds "C" :clubs "S" :spades nil)]
       (when suit {:suit suit :rank rank}))))
 
+(defn game-card->db
+  "Inverse of db-card->game-card: {:suit :hearts :rank \"8\"} -> \"8H\"."
+  [{:keys [suit rank]}]
+  (when (and suit rank)
+    (str rank (case suit :hearts "H" :diamonds "D" :clubs "C" :spades "S"))))
+
 (defn game-card->display
   "Render a kadi.cards map as display text, e.g. {:suit :hearts :rank \"8\"} -> \"8♥\"."
   [card]
@@ -223,7 +229,8 @@
 (defn do-play! []
   (let [{:keys [game selected declare?]} @app-state]
     (unwrap (.rpc db/client "play_cards"
-                  (clj->js {:p_game_id (:id game) :p_cards (vec selected)
+                  (clj->js {:p_game_id (:id game)
+                            :p_cards (vec (keep game-card->db selected))
                             :p_declare_kadi (boolean declare?)}))
             (fn [_] (swap! app-state assoc :selected #{} :declare? false)))))
 
@@ -482,6 +489,20 @@
       (= type "suit-selected") (str "Active suit: " suit)
       :else type)))
 
+(defn db-effect->game-effect
+  "Convert an effect from DB JSON (string keys, letter suits) to the
+   keyword form kadi.game/play-view expects: {\"type\":\"penalty\" → :penalty,
+   \"penalty-type\":\"three\" → :three, \"suit\":\"H\" → :hearts."
+  [e]
+  (into {} (map (fn [[k v]]
+                  (let [kw (keyword k)]
+                    [kw (case kw
+                          :type (keyword v)
+                          :penalty-type (keyword v)
+                          :suit (case v "H" :hearts "D" :diamonds "C" :clubs "S" :spades v)
+                          v)])))
+                e))
+
 (defn build-game-state
   "Construct a kadi.game/play-view-compatible state map from DB rows.
    Converts string cards (\"8H\") to kadi.cards maps ({:suit :hearts :rank \"8\").
@@ -511,7 +532,7 @@
      :status (keyword (or (:status game) (:status state-json) "lobby"))
      :winner (:winner state-json)
      :direction (keyword (or (:direction state-json) "clockwise"))
-     :effects (or (:effects state-json) [])}))
+     :effects (mapv db-effect->game-effect (or (:effects state-json) []))}))
 
 (defn game-lobby-view []
   (let [{:keys [game player-rows player-count user-id]} @app-state
