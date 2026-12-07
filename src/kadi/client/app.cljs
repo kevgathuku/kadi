@@ -4,7 +4,8 @@
    subscribed state and forwards moves. Styling reuses the server app's
    game.css verbatim (public/css symlinks resources/public/css) so both
    clients look identical. Shared rules live in kadi.game (cards-qxk.2)."
-  (:require [reagent.core :as r]
+  (:require [clojure.string :as str]
+            [reagent.core :as r]
             [reagent.dom.client :as rdom]
             [kadi.client.config :as config]
             [kadi.client.db :as db]))
@@ -23,11 +24,12 @@
              "D" {:class "diamonds" :glyph "♦"}
              "C" {:class "clubs" :glyph "♣"}})
 
-(defn card-suit [card] (subs card (dec (count card))))
-(defn card-rank [card] (subs card 0 (dec (count card))))
+(defn card-suit [card] (when (and card (pos? (count card))) (subs card (dec (count card)))))
+(defn card-rank [card] (when (and card (pos? (count card))) (subs card 0 (dec (count card)))))
 
 (defn card-label [card]
-  (str (card-rank card) (get-in suits [(card-suit card) :glyph])))
+  (when card
+    (str (card-rank card) (get-in suits [(card-suit card) :glyph] ""))))
 
 (defn suit-class [card]
   (get-in suits [(card-suit card) :class] ""))
@@ -51,15 +53,15 @@
           (fn [game]
             (swap! app-state assoc :game game)
             (unwrap (-> db/client (.from "hands") (.select "cards")
-                                  (.eq "game_id" game-id) (.single))
-                    (fn [row] (swap! app-state assoc :hand (:cards row))))
+                                  (.eq "game_id" game-id) (.maybeSingle))
+                    (fn [row] (swap! app-state assoc :hand (or (:cards row) []))))
             (unwrap (-> db/client (.from "game_players") (.select "status,seat")
                                   (.eq "game_id" game-id)
                                   (.eq "player_id" (:user-id @app-state))
-                                  (.single))
+                                  (.maybeSingle))
                     (fn [row] (swap! app-state assoc
-                                     :my-status (:status row)
-                                     :my-seat (:seat row))))
+                                     :my-status (or (:status row) "normal")
+                                     :my-seat (or (:seat row) 0))))
             )))
 
 (defn refresh-count! [game-id]
@@ -80,13 +82,51 @@
                               :filter (str "game_id=eq." game-id)})
                     (fn [_payload] (refresh-game! game-id) (refresh-count! game-id)))
                (.subscribe))]
-    (reset! ch channel)))
+    (reset! channel ch)))
+
+;; Forward declarations: load-game! and layout reference these before
+;; their definitions below (ClojureScript requires declare for forward refs).
+(declare fetch-player-names! fetch-games! navigate!)
 
 (defn load-game! [game-id]
   (refresh-game! game-id)
   (refresh-count! game-id)
+  (fetch-player-names! game-id)
   (subscribe-game! game-id)
-  (swap! app-state assoc :view :game :selected #{} :declare? false))
+  (swap! app-state assoc :selected #{} :declare? false)
+  (when-not (= (.. js/window -location -hash) (str "#/games/" game-id))
+    (navigate! (str "/games/" game-id))))
+
+(defn fetch-games! []
+  "Load the user's games (active + finished)."
+  (unwrap (-> db/client (.from "game_players")
+              (.select "game_id, games(id, short_code, status, state, created_at)")
+              (.eq "player_id" (:user-id @app-state))
+              (.order "game_id" {:ascending false}))
+          (fn [rows]
+            (let [games (map :games rows)]
+              (swap! app-state assoc
+                     :active-games (filter #(not= (:status %) "finished") games)
+                     :finished-games (filter #(= (:status %) "finished") games))))))
+
+(defn fetch-player-names! [game-id]
+  "Load usernames for all players at a game.
+   game_players has no FK to profiles, so we query both and merge client-side."
+  (unwrap (-> db/client (.from "game_players")
+              (.select "player_id, seat, status")
+              (.eq "game_id" game-id)
+              (.order "seat"))
+          (fn [rows]
+            (let [ids (map :player_id rows)]
+              (if (seq ids)
+                (unwrap (-> db/client (.from "profiles")
+                            (.select "id, username")
+                            (.in "id" (clj->js ids)))
+                        (fn [profiles]
+                          (let [by-id (into {} (map (juxt :id identity) profiles))]
+                            (swap! app-state assoc :player-rows
+                                   (mapv #(assoc % :profiles (get by-id (:player_id %))) rows)))))
+                (swap! app-state assoc :player-rows []))))))
 
 ;; -- actions ------------------------------------------------------------------
 
@@ -95,7 +135,7 @@
                           (clj->js {:email email
                                     :options {:emailRedirectTo
                                               (.-origin (.-location js/window))}}))
-          (fn [_] (swap! app-state assoc :notice "Check your email for the sign-in link."))))
+          (fn [_] (navigate! "/check-email"))))
 
 (defn do-signout! []
   (unwrap (.signOut (.-auth db/client))
@@ -106,7 +146,8 @@
             (reset! app-state {:view :signin :user-id nil :email nil :username nil :email-input "" :username-input ""
                                :notice nil :game nil :hand [] :my-status "normal"
                                :my-seat 0 :player-count 1
-                               :selected #{} :code "" :declare? false :maintain? false}))))
+                               :selected #{} :code "" :declare? false :maintain? false})
+            (navigate! "/signin"))))
 
 (defn gen-code []
   (let [chars "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"]
@@ -120,6 +161,13 @@
 (defn do-join! []
   (unwrap (.rpc db/client "join_game" (clj->js {:p_short_code (:code @app-state)}))
           (fn [game-id] (load-game! game-id))))
+
+(defn do-start! []
+  (unwrap (.rpc db/client "start_game" (clj->js {:p_game_id (:id (:game @app-state))}))
+          (fn [_]
+            (let [gid (:id (:game @app-state))]
+              (refresh-game! gid)
+              (fetch-player-names! gid)))))
 
 (defn do-play! []
   (let [{:keys [game selected declare?]} @app-state]
@@ -155,20 +203,22 @@
       (swap! app-state assoc :notice "Username must be at least 3 characters")
       (unwrap (-> db/client (.from "profiles")
                   (.upsert (clj->js {:id (:user-id @app-state) :username u})))
-              (fn [_] (swap! app-state assoc :username u :username-input "" :view :lobby))))))
+              (fn [_] (swap! app-state assoc :username u :username-input "") (navigate! "/"))))))
 
 (defn fetch-profile! [user-id]
   "Load the profile for a signed-in user. No row -> prompt for a username."
   (unwrap (-> db/client (.from "profiles") (.select "*") (.eq "id" user-id) (.maybeSingle))
           (fn [profile]
             (if profile
-              (swap! app-state assoc :username (:username profile) :view :lobby)
-              (swap! app-state assoc :view :choose-username)))))
+              (swap! app-state assoc :username (:username profile))
+              (navigate! "/choose-username")))))
 
 (defn init-auth! []
   (unwrap (.getSession (.-auth db/client))
-          (fn [session]
-            (let [user (:user session)]
+          (fn [data]
+            ;; getSession returns {session: {user: {id, email}}}; unwrap passes
+            ;; the `data` field, so the user lives at (:user (:session data)).
+            (let [user (get-in data [:session :user])]
               (if user
                 (do (swap! app-state assoc :user-id (:id user) :email (:email user))
                     (fetch-profile! (:id user)))
@@ -200,17 +250,60 @@
     [:div
      [:nav
       [:div.flex-row
-       [:a {:href "#"} [:strong "Kadi"]]]
+       [:a {:href "#/" :on-click #(navigate! "/")} [:strong "Kadi"]]
+       (when email
+         (list
+          ^{:key "nav-games"} [:a {:href "#/games"} "My Games"]
+          ^{:key "nav-join"} [:a {:href "#/join"} "Join Game"]))]
       (if email
         [:div
          [:span (str "Hi, " (or username email) " ")]
          [:form {:class "inline"}
           [:button.btn.btn-secondary {:type "button" :on-click do-signout!} "Sign out"]]]
-        [:a.btn.btn-primary {:href "#"
-                             :on-click #(swap! app-state assoc :view :signin)} "Sign in"])]
+        [:a.btn.btn-primary {:href "#/signin"} "Sign in"])]
      (when-let [n (:notice @app-state)]
        [:div.flash.flash-info n])
      (into [:div] body)]))
+
+;; -- hash router ---------------------------------------------------------------
+;; Routes: #/ (home), #/join, #/games, #/games/:id, #/signin, #/check-email
+;; Refresh-safe: the URL is the source of truth for which page to show.
+
+(defn parse-route []
+  (let [hash (.. js/window -location -hash)
+        path (if (and hash (seq hash)) (subs hash 1) "/")
+        parts (remove empty? (str/split path #"/"))]
+    (cond
+      (empty? parts) {:view :home}
+      (= (first parts) "join") {:view :join}
+      (= (first parts) "games") (if-let [id (second parts)]
+                                  {:view :game :game-id (js/parseInt id)}
+                                  {:view :games})
+      (= (first parts) "signin") {:view :signin}
+      (= (first parts) "check-email") {:view :check-email}
+      (= (first parts) "choose-username") {:view :choose-username}
+      :else {:view :home})))
+
+(defn navigate! [path]
+  (set! (.. js/window -location -hash) path))
+
+(defn handle-route! []
+  (let [{:keys [view game-id]} (parse-route)]
+    ;; hashchange fires outside React's event system; defer the swap!
+    ;; so Reagent's re-render runs after the current event loop.
+    (js/setTimeout
+     (fn []
+       (swap! app-state assoc :view view)
+       (case view
+         :games (fetch-games!)
+         :home (fetch-games!)
+         :game (when game-id (load-game! game-id))
+         nil))
+     0)))
+
+(defn init-router! []
+  (.addEventListener js/window "hashchange" handle-route!)
+  (handle-route!))
 
 (defn signin-view []
   (let [email (:email-input @app-state)]
@@ -242,16 +335,68 @@
       [:button.btn.btn-primary {:on-click #(do-set-username! (:username-input @app-state))}
        "Save username"]]]))
 
-(defn lobby-view []
-  (let [code (:code @app-state)]
-    [layout "Lobby"
+(defn home-view []
+  (let [{:keys [active-games]} @app-state]
+    [layout "Kadi"
      [:div.card
+      [:h2 "Welcome to Kadi!"]
+      [:p "A multiplayer card game."]
+      [:div.flex-row
+       [:button.btn.btn-primary {:on-click do-create!} "Create Game"]
+       [:button.btn.btn-secondary {:on-click #(navigate! "/games")} "My Games"]]]
+     (when (seq active-games)
+       [:div.card
+        [:h3 "Your Active Games"]
+        [:ul.game-list
+         (for [g active-games]
+           ^{:key (:id g)}
+           [:li
+            [:a {:href (str "#/games/" (:id g))}
+             (str "Game " (:short_code g)
+                  (when (:status g) (str " - " (:status g))))]])]])]))
+
+(defn join-view []
+  (let [code (:code @app-state)]
+    [layout "Join Game"
+     [:div.card
+      [:h2 "Join a Game"]
+      [:p "Enter the 6-character game code to join."]
       [:div.form-group
-       [:label "Game code (blank creates a new game)"]
-       [:input {:type "text" :placeholder "ABC123" :value code
+       [:label {:for "code"} "Game Code"]
+       [:input {:type "text" :id "code" :name "code"
+                :placeholder "e.g., ABC123" :value code
+                :autoFocus true :max-length 6
+                :style {:text-transform "uppercase"}
                 :on-change #(swap! app-state assoc :code (-> % .-target .-value))}]]
-      [:button.btn.btn-primary {:on-click do-create!} "Create"]
-      [:button.btn.btn-secondary {:on-click do-join!} "Join"]]]))
+      [:button.btn.btn-primary {:on-click do-join!} "Join Game"]]]))
+
+(defn games-list-view []
+  (let [{:keys [active-games finished-games]} @app-state]
+    [layout "Games"
+     [:div.flex-between.mb-2
+      [:h2 {:style {:margin 0}} "Active Games"]
+      [:button.btn.btn-primary {:on-click #(navigate! "/join")} "Join with Code"]]
+     [:div.card
+      [:button.btn.btn-primary.mb-2 {:on-click do-create!} "Create New Game"]
+      (if (seq active-games)
+        [:ul.game-list
+         (for [g active-games]
+           ^{:key (:id g)}
+           [:li.flex-between
+            [:span (str "Game " (:short_code g))]
+            [:a.btn.btn-primary {:href (str "#/games/" (:id g))} "Continue"]])]
+        [:p "No active games. Create one!"])]
+     (when (seq finished-games)
+       [:div
+        [:div.mt-4.mb-2
+         [:h2 {:style {:margin 0}} "Past Games"]]
+        [:div.card
+         [:ul.game-list
+          (for [g finished-games]
+            ^{:key (:id g)}
+            [:li.flex-between
+             [:span (str "Game " (:short_code g))]
+             [:a.btn.btn-secondary {:href (str "#/games/" (:id g))} "View"]])]]])]))
 
 (defn effect-class [t]
   (cond
@@ -270,16 +415,48 @@
       (= type "suit-selected") (str "Active suit: " suit)
       :else type)))
 
+(defn game-lobby-view []
+  (let [{:keys [game player-rows player-count user-id]} @app-state
+        short-code (:short_code game)
+        can-start? (>= player-count 2)]
+    [:div
+     [:div.card
+      [:h2 "Game Lobby"]
+      [:p "Share this code with friends to let them join:"]
+      [:div.game-code
+       [:code short-code]]]
+     [:div.card
+      [:div.flex-between
+       [:h3 "Players in this game"]
+       [:button.btn.btn-secondary
+        {:on-click #(do (refresh-count! (:id game)) (fetch-player-names! (:id game)))} "Refresh"]]
+      [:ul.game-list
+       (if (seq player-rows)
+         (for [p player-rows]
+           ^{:key (:player_id p)}
+           [:li (or (get-in p [:profiles :username]) (str "Seat " (inc (:seat p))))])
+         (for [i (range player-count)]
+           ^{:key i}
+           [:li (str "Player " (inc i))]))]]
+     [:div.card
+      (if can-start?
+        [:button.btn.btn-primary {:on-click do-start!} "Start Game"]
+        [:p "Waiting for more players... (need at least 2)"])]]))
+
 (defn game-view []
   (let [{:keys [game hand my-status my-seat player-count user-id selected declare? maintain?]} @app-state
         state (:state game)
+        status (or (:status game) (:status state))
         my-turn? (= (str (:current_player_id game)) (str user-id))
         effects (or (:effects state) [])
         pending-select? (some #(= (:type %) "select-suit") effects)
         pending-answer? (some #(= (:type %) "awaiting-answer") effects)
         pending-penalty? (some #(= (:type %) "penalty") effects)
-        finished? (= (:status game) "finished")]
-    [:div.game-content {:class (when (and (not my-turn?) (not finished?)) "is-waiting")}
+        finished? (= status "finished")
+        lobby? (= status "lobby")]
+    (if lobby?
+      [game-lobby-view]
+      [:div.game-content {:class (when (and (not my-turn?) (not finished?)) "is-waiting")}
      [:div.game-state-zone
       [:span.game-code-chip (:short_code game)]
       [:div.hero-card-area
@@ -293,7 +470,7 @@
        [:div.game-finished-banner
         [:h2 "Game over"]
         [:p (if (= (:winner state) user-id) "You won!" "Winner decided.")]
-        [:button.btn {:on-click #(swap! app-state assoc :view :lobby)} "Back to lobby"]])
+        [:button.btn {:on-click #(navigate! "/")} "Back to home"]])
      (for [e effects]
        ^{:key (str (:type e) (:penalty-type e) (:suit e))}
        [:div {:class (str "effect-banner " (effect-class (:type e)))}
@@ -346,17 +523,32 @@
                                        (-> % .-target .-checked))}]
            [:span.toggle-slider-sm]
            [:span.kadi-toggle-text-sm "Declare Kadi on this play"]])])
-     [:details [:summary "Debug state"] [:pre (str game)]]]))
+     [:details [:summary "Debug state"] [:pre (str game)]]])))
 
+(defn check-email-view []
+  (let [email (:email @app-state)]
+    [layout "Check Your Email"
+     [:div.card
+      [:h2 "Check your email"]
+      [:p "We sent a sign-in link to " [:strong email]
+       ". Click the link in the email to sign in. The link expires in 30 minutes."]
+      [:p [:a {:href "#/signin"} "Didn't receive it? Try again"]]]]))
+
+;; Form-2 component: inner fn runs each render and dereferences @app-state,
+;; so Reagent tracks it and re-renders on atom changes.
 (defn root-view []
-  (let [{:keys [view]} @app-state]
-    (case view
-      :loading [:p.loading "Loading…"]
-      :signin [signin-view]
-      :choose-username [choose-username-view]
-      :lobby [lobby-view]
-      :game [game-view]
-      [:p "Unknown view"])))
+  (fn []
+    (let [{:keys [view]} @app-state]
+      (case view
+        :loading [:p.loading "Loading…"]
+        :signin [signin-view]
+        :check-email [check-email-view]
+        :choose-username [choose-username-view]
+        :home [home-view]
+        :join [join-view]
+        :games [games-list-view]
+        :game [game-view]
+        [home-view]))))
 
 ;; -- entry --------------------------------------------------------------------
 
@@ -374,5 +566,6 @@
   (set! (.-__kadi_booted js/window) true)
   (when (or (empty? config/supabase-url) (empty? config/supabase-anon-key))
     (swap! app-state assoc :notice "Missing SUPABASE_URL / SUPABASE_ANON_KEY at build time."))
+  (init-router!)
   (init-auth!)
   (start))

@@ -45,7 +45,7 @@
 
 (defn start!
   "Start the HTTP server."
-  [{:keys [port host] :or {port 3000 host "0.0.0.0"}}]
+  [{:keys [port host] :or {port 4000 host "0.0.0.0"}}]
   (when @server
     (.stop @server))
   (reset! server
