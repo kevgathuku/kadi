@@ -445,6 +445,9 @@
      :penalty? (some? penalty)
      :penalty-draw-count (when penalty
                            (case (:penalty-type penalty) :two 2 :three 3 0))
+     :can-block? (when (and penalty my-turn?)
+                   (validation/can-block-penalty? (get-hand state player-id)
+                                                  (:penalty-type penalty)))
      :players (mapv (fn [[idx p]]
                       (let [current? (= idx current-idx)
                             me? (= (:id p) player-id)

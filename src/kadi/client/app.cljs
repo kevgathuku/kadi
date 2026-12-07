@@ -599,12 +599,13 @@
         state (build-game-state game player-rows [{:player_id user-id :cards hand}] (:deck-count @app-state) (:hand-counts @app-state))
         vm (game/play-view state (str user-id))
         {:keys [my-turn? finished? winner-name current-name top-card deck-count
-                direction banner penalty? penalty-draw-count players my-hand
+                direction banner penalty? penalty-draw-count can-block? players my-hand
                 my-status mode]} vm
         short-code (:short_code game)
         pending-select? (= mode :select-suit)
         pending-answer? (= mode :answer)
-        pending-penalty? penalty?]
+        pending-penalty? penalty?
+        can-block? (boolean can-block?)]
     (if (= mode :lobby)
       [game-lobby-view]
       [layout (str "Game " short-code)
@@ -702,16 +703,17 @@
                 [:div.action-area
                  [:div.action-buttons
                   (let [selected-labels (str/join ", " (map game-card->display selected))
-                        block-btn-text (if (empty? selected)
-                                         "Select a Card to Block"
-                                         (str "Play " selected-labels " to Block"))
+                        block-btn-text (cond
+                                         (not can-block?) "No card to block"
+                                         (empty? selected) "Select a Card to Block"
+                                         :else (str "Play " selected-labels " to Block"))
                         play-btn-text (if (empty? selected)
                                         "Play Selected"
                                         (str "Play " selected-labels))]
                     (if pending-penalty?
                       (list
                        [:button.btn.btn-primary.btn-action-block
-                        {:key "block" :disabled (empty? selected) :on-click do-play!}
+                        {:key "block" :disabled (or (not can-block?) (empty? selected)) :on-click do-play!}
                         block-btn-text]
                        [:button.btn.btn-danger-outline.btn-action-accept
                         {:key "accept" :on-click do-accept!}

@@ -59,6 +59,11 @@
     :three (or (all-aces? card-list) (all-threes? card-list))
     false))
 
+(defn can-block-penalty?
+  "Check if ANY single card in hand can block the penalty."
+  [hand penalty-type]
+  (boolean (some #(valid-penalty-block? [%] penalty-type) hand)))
+
 (defn first-card-matches-top?
   "Check if first card matches top card by suit or rank.
    
