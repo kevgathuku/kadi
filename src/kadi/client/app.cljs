@@ -75,6 +75,12 @@
                                :my-status (or (:status data) "normal")
                                :my-seat (or (:seat data) 0))))))))
 
+(defn refresh-pile!
+  "Fetch deck count from game_secrets via RPC (cards stay hidden)."
+  [game-id]
+  (unwrap (.rpc db/client "get_deck_count" (clj->js {:p_game_id game-id}))
+          (fn [count] (swap! app-state assoc :deck-count (or count 0)))))
+
 (defn refresh-count! [game-id]
   (unwrap (-> db/client (.from "game_players") (.select "player_id")
               (.eq "game_id" game-id))
@@ -107,6 +113,7 @@
             (let [game-id (:id game)]
               (swap! app-state assoc :game game :selected #{} :declare? false)
               (refresh-game! game-id)
+              (refresh-pile! game-id)
               (refresh-count! game-id)
               (fetch-player-names! game-id)
               (subscribe-game! game-id)))))
@@ -481,7 +488,7 @@
    All player IDs are strings to match play-view's lookups.
    IMPORTANT: keys must be nested [:zones :hands] not :zones/hands —
    play-view uses (get-in state [:zones :hands ...])."
-  [game player-rows hands]
+  [game player-rows hands deck-count]
   (let [players (mapv (fn [p] {:id (str (:player_id p))
                                :name (or (get-in p [:profiles :username])
                                          (str "Seat " (inc (:seat p))))
@@ -499,7 +506,7 @@
     {:players players
      :zones {:hands hands-map
              :played-stack played
-             :deck []}
+             :deck (vec (repeat (or deck-count 0) nil))}
      :current-player-index current-idx
      :status (keyword (or (:status game) (:status state-json) "lobby"))
      :winner (:winner state-json)
@@ -548,7 +555,7 @@
 
 (defn game-view []
   (let [{:keys [game player-rows hand user-id selected declare? maintain?]} @app-state
-        state (build-game-state game player-rows [{:player_id user-id :cards hand}])
+        state (build-game-state game player-rows [{:player_id user-id :cards hand}] (:deck-count @app-state))
         vm (game/play-view state (str user-id))
         {:keys [my-turn? finished? winner-name current-name top-card deck-count
                 direction banner penalty? penalty-draw-count players my-hand

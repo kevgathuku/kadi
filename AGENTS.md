@@ -79,13 +79,14 @@ npm install               # Install JS deps (supabase-js, react)
 npx shadow-cljs watch app # Builds, serves public/ on :8901, hot-reloads
 ```
 
-Open http://localhost:8901/index.html (`:dev-http` in `shadow-cljs.edn`;
-:8901 because a local nginx owns :8080; the dev server has no directory
-index, so the filename is required). The app needs
-`SUPABASE_URL`/`SUPABASE_ANON_KEY` baked at compile time via
-`:closure-defines` in `shadow-cljs.edn` (public-safe values; RLS is the
-boundary). `npm test` runs the shared `kadi.game`/`kadi.validation`
-suites under Node.
+Open http://localhost:8901/#/ — the bare URL serves the app directly
+(`:dev-http` in `shadow-cljs.edn`; :8901 because a local nginx owns
+:8080). Prefer `/#/` over `/index.html` — the hash router reads the
+fragment immediately, and deep links like `/#/games/5CD5SX` work on
+refresh. The app needs `SUPABASE_URL`/`SUPABASE_ANON_KEY` baked at
+compile time via `:closure-defines` in `shadow-cljs.edn` (public-safe
+values; RLS is the boundary). `npm test` runs the shared
+`kadi.game`/`kadi.validation` suites under Node.
 
 ### Testing
 
@@ -142,7 +143,7 @@ Always use `:reload` when requiring namespaces to pick up changes.
 
 # Clojure Structural Editing
 
-Route ALL `.clj` edits through the `clojure-mcp` MCP server (`:cli-assist`
+Route ALL `.clj`/`.cljs` edits through the `clojure-mcp` MCP server (`:cli-assist`
 profile: `clojure_edit`, `clojure_edit_replace_sexp`, `clojure_eval`,
 `paren_repair`). These edit by form/symbol, not text spans, so parens
 can't break. Use plain file editing only for non-Clojure files.
@@ -151,9 +152,35 @@ can't break. Use plain file editing only for non-Clojure files.
   name), `form_type` (`defn`/`def`/etc.), `operation` (`replace` /
   `insert_before` / `insert_after`), `content` (new form).
 - Inner sexp: `clojure_edit_replace_sexp` with `file_path`, `match_form`,
-  `new_form` — no line numbers, no old-text matching.
+  `new_form` — no line numbers, no old-text matching. Both forms must be
+  complete, parseable Clojure. Both tools auto-format with cljfmt and
+  print a diff on success. `insert_before`/`insert_after` leave the
+  anchor form duplicated — clean up the leftover after use.
 - Verify by evaluating: `clojure_eval` against the project's nREPL
   (`clj-nrepl-eval -p <port> "..."` is the shell fallback).
+
+### CLJS REPL (frontend namespaces)
+
+`kadi.client.*` compiles to JavaScript only — the JVM REPL can't see it.
+To evaluate in the browser:
+1. `npx shadow-cljs watch app` — the log prints
+   `nREPL server started on port <PORT>`.
+2. `clojure_eval` on that port: first call `(shadow/repl :app)` to jack
+   into the browser build.
+3. The page must be open at `http://localhost:8901/#/` — shadow needs a
+   live JS runtime (`No available JS runtime` means the page isn't loaded).
+4. Now `clojure_eval` runs in the browser: inspect `@app-state`, call
+   `kadi.client.app` fns, check `kadi.game/play-view` output against
+   real data. This is how the `:zones/hands` vs `[:zones :hands]` key
+   bug was found — REPL inspection beats guessing.
+
+Gotchas (full set in mempal `cards` wing):
+- shadow `:closure-defines` keys MUST be strings — symbol keys get
+  `comp/munge`d (`/` → `_SLASH_`) and silently never match.
+- Kill stale shadow servers before starting a watcher
+  (`pkill -9 -f shadow-cljs`); two watchers fight over ports/cache and
+  produce phantom 404s and stale bundles.
+- `rdom/render` takes `[root element]`, not `[element container]`.
 
 Setup: project entry lives in `.pi/mcp.json`
 (`pi mcp add -l clojure-mcp --exposure direct -- clojure -Tmcp start
