@@ -598,8 +598,14 @@
         [:div.game-state-zone
          [:span.game-code-chip short-code]
          (when (and banner (not= :none (:kind banner)))
-           [:div {:class (str "effect-banner " (name (:kind banner)))}
-            (:text banner)])
+           (if (= :suit-selected (:kind banner))
+             (let [suit (:suit banner)
+                   glyph (case suit :hearts "♥" :diamonds "♦" :clubs "♣" :spades "♠" "")
+                   suit-display (str glyph " " (str/capitalize (name suit)))]
+               [:div.effect-banner.suit-selected
+                (str "🎴 Required suit: " suit-display)])
+             [:div {:class (str "effect-banner " (name (:kind banner)))}
+              (:text banner)]))
          (when top-card
            [:div.hero-card-area
             [:div {:class (str "top-card " (game-card->suit-class top-card))}
