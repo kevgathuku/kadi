@@ -222,7 +222,7 @@
        [:label {:for "email"} "Email"]
        [:input {:type "email" :id "email" :name "email"
                 :placeholder "you@example.com" :value email
-                :autofocus true
+                :autoFocus true
                 :on-change #(swap! app-state assoc :email-input (-> % .-target .-value))}]]
       [:button.btn.btn-primary {:on-click #(do-signin! (:email-input @app-state))}
        "Send sign-in link"]]]))
@@ -237,7 +237,7 @@
        [:label {:for "username"} "Username"]
        [:input {:type "text" :id "username" :name "username"
                 :placeholder "alice" :value username-input
-                :autofocus true
+                :autoFocus true
                 :on-change #(swap! app-state assoc :username-input (-> % .-target .-value))}]]
       [:button.btn.btn-primary {:on-click #(do-set-username! (:username-input @app-state))}
        "Save username"]]]))

@@ -22,6 +22,10 @@
          ;; kadi.build-hooks/check-config fails the build if these go blank.
          :closure-defines {"kadi.client.config.SUPABASE_URL" "https://fpnkujujbryatmdgubpd.supabase.co"
                            "kadi.client.config.SUPABASE_ANON_KEY" "sb_publishable_P47yP7rlcSxf37iM24fLLg_w35Cl1QJ"}
+         ;; Local dev overrides: point at local Kong + MailPit.
+         ;; `watch`/`compile` uses these; `release` falls through to cloud.
+         :dev {:closure-defines {"kadi.client.config.SUPABASE_URL" "http://127.0.0.1:55321"
+                                  "kadi.client.config.SUPABASE_ANON_KEY" "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0"}}
          ;; Runs in :configure (stage comes from the defn metadata).
          :build-hooks [[kadi.build-hooks/check-config]]
          :modules {:main {:init-fn kadi.client.app/init}}}}}
