@@ -674,19 +674,19 @@
                 [:div.action-area
                  [:div.action-buttons
                   (if pending-penalty?
-                    [:span
+                    (list
                      [:button.btn.btn-primary.btn-action-block
-                      {:disabled (empty? selected) :on-click do-play!}
+                      {:key "block" :disabled (empty? selected) :on-click do-play!}
                       "Select a Card to Block"]
                      [:button.btn.btn-danger-outline.btn-action-accept
-                      {:on-click do-accept!}
-                      (str "Accept — Draw " penalty-draw-count)]]
-                    [:span
+                      {:key "accept" :on-click do-accept!}
+                      (str "Accept — Draw " penalty-draw-count)])
+                    (list
                      [:button.btn.btn-primary.btn-action-block
-                      {:disabled (empty? selected) :on-click do-play!}
+                      {:key "play" :disabled (empty? selected) :on-click do-play!}
                       "Play Selected"]
                      [:button.btn.btn-secondary.btn-action-accept
-                      {:on-click do-draw!} "Draw Card"]])]
+                      {:key "draw" :on-click do-draw!} "Draw Card"]))]
                  (when (and (not= my-status :kadi) (seq my-hand))
                    [:label.kadi-toggle-inline
                     [:input {:type "checkbox" :checked declare?
