@@ -4,6 +4,7 @@
 ;; :ns-regexp selects only the two portable test namespaces.
 {:source-paths ["src" "test"]
  :dependencies [[metosin/malli "0.16.1"]
+                [metosin/reitit-frontend "0.11.0"]
                 [reagent "2.0.1"]]
  ;; 8080 is taken by a local nginx on dev machines; the shadow static
  ;; server lives here instead. `watch` alone then serves + rebuilds.

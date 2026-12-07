@@ -7,8 +7,12 @@
   (:require [clojure.string :as str]
             [reagent.core :as r]
             [reagent.dom.client :as rdom]
+            [reitit.core :as rfc]
+            [reitit.frontend :as rf]
+            [reitit.frontend.easy :as rfe]
             [kadi.client.config :as config]
-            [kadi.client.db :as db]))
+            [kadi.client.db :as db]
+            [kadi.game :as game]))
 
 (defonce app-state
   (r/atom {:view :loading :user-id nil :email nil :username nil :email-input "" :username-input ""
@@ -20,9 +24,9 @@
 ;; -- card presentation (mirrors views.clj) ------------------------------------
 
 (def suits {"S" {:class "spades" :glyph "♠"}
-             "H" {:class "hearts" :glyph "♥"}
-             "D" {:class "diamonds" :glyph "♦"}
-             "C" {:class "clubs" :glyph "♣"}})
+            "H" {:class "hearts" :glyph "♥"}
+            "D" {:class "diamonds" :glyph "♦"}
+            "C" {:class "clubs" :glyph "♣"}})
 
 (defn card-suit [card] (when (and card (pos? (count card))) (subs card (dec (count card)))))
 (defn card-rank [card] (when (and card (pos? (count card))) (subs card 0 (dec (count card)))))
@@ -53,20 +57,19 @@
           (fn [game]
             (swap! app-state assoc :game game)
             (unwrap (-> db/client (.from "hands") (.select "cards")
-                                  (.eq "game_id" game-id) (.maybeSingle))
+                        (.eq "game_id" game-id) (.maybeSingle))
                     (fn [row] (swap! app-state assoc :hand (or (:cards row) []))))
             (unwrap (-> db/client (.from "game_players") (.select "status,seat")
-                                  (.eq "game_id" game-id)
-                                  (.eq "player_id" (:user-id @app-state))
-                                  (.maybeSingle))
+                        (.eq "game_id" game-id)
+                        (.eq "player_id" (:user-id @app-state))
+                        (.maybeSingle))
                     (fn [row] (swap! app-state assoc
                                      :my-status (or (:status row) "normal")
-                                     :my-seat (or (:seat row) 0))))
-            )))
+                                     :my-seat (or (:seat row) 0)))))))
 
 (defn refresh-count! [game-id]
   (unwrap (-> db/client (.from "game_players") (.select "player_id")
-                        (.eq "game_id" game-id))
+              (.eq "game_id" game-id))
           (fn [rows] (swap! app-state assoc :player-count (count rows)))))
 
 (defn subscribe-game!
@@ -93,9 +96,7 @@
   (refresh-count! game-id)
   (fetch-player-names! game-id)
   (subscribe-game! game-id)
-  (swap! app-state assoc :selected #{} :declare? false)
-  (when-not (= (.. js/window -location -hash) (str "#/games/" game-id))
-    (navigate! (str "/games/" game-id))))
+  (swap! app-state assoc :selected #{} :declare? false))
 
 (defn fetch-games! []
   "Load the user's games (active + finished)."
@@ -135,7 +136,7 @@
                           (clj->js {:email email
                                     :options {:emailRedirectTo
                                               (.-origin (.-location js/window))}}))
-          (fn [_] (navigate! "/check-email"))))
+          (fn [_] (navigate! :check-email))))
 
 (defn do-signout! []
   (unwrap (.signOut (.-auth db/client))
@@ -147,7 +148,7 @@
                                :notice nil :game nil :hand [] :my-status "normal"
                                :my-seat 0 :player-count 1
                                :selected #{} :code "" :declare? false :maintain? false})
-            (navigate! "/signin"))))
+            (navigate! :signin))))
 
 (defn gen-code []
   (let [chars "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"]
@@ -156,11 +157,15 @@
 (defn do-create! []
   (let [code (let [c (:code @app-state)] (if (empty? c) (gen-code) c))]
     (unwrap (.rpc db/client "create_game" (clj->js {:p_short_code code}))
-            (fn [game-id] (load-game! game-id)))))
+            (fn [game-id]
+              (load-game! game-id)
+              (navigate! :game {:id game-id})))))
 
 (defn do-join! []
   (unwrap (.rpc db/client "join_game" (clj->js {:p_short_code (:code @app-state)}))
-          (fn [game-id] (load-game! game-id))))
+          (fn [game-id]
+            (load-game! game-id)
+            (navigate! :game {:id game-id}))))
 
 (defn do-start! []
   (unwrap (.rpc db/client "start_game" (clj->js {:p_game_id (:id (:game @app-state))}))
@@ -203,7 +208,7 @@
       (swap! app-state assoc :notice "Username must be at least 3 characters")
       (unwrap (-> db/client (.from "profiles")
                   (.upsert (clj->js {:id (:user-id @app-state) :username u})))
-              (fn [_] (swap! app-state assoc :username u :username-input "") (navigate! "/"))))))
+              (fn [_] (swap! app-state assoc :username u :username-input "") (navigate! :home))))))
 
 (defn fetch-profile! [user-id]
   "Load the profile for a signed-in user. No row -> prompt for a username."
@@ -211,7 +216,7 @@
           (fn [profile]
             (if profile
               (swap! app-state assoc :username (:username profile))
-              (navigate! "/choose-username")))))
+              (navigate! :choose-username)))))
 
 (defn init-auth! []
   (unwrap (.getSession (.-auth db/client))
@@ -250,56 +255,64 @@
     [:div
      [:nav
       [:div.flex-row
-       [:a {:href "#/" :on-click #(navigate! "/")} [:strong "Kadi"]]
+       [:a {:href "#" :on-click (fn [e] (.preventDefault e) (navigate! :home))} [:strong "Kadi"]]
        (when email
          (list
-          ^{:key "nav-games"} [:a {:href "#/games"} "My Games"]
-          ^{:key "nav-join"} [:a {:href "#/join"} "Join Game"]))]
+          ^{:key "nav-games"} [:a {:href "#" :on-click (fn [e] (.preventDefault e) (navigate! :games))} "My Games"]
+          ^{:key "nav-join"} [:a {:href "#" :on-click (fn [e] (.preventDefault e) (navigate! :join))} "Join Game"]))]
       (if email
         [:div
          [:span (str "Hi, " (or username email) " ")]
          [:form {:class "inline"}
           [:button.btn.btn-secondary {:type "button" :on-click do-signout!} "Sign out"]]]
-        [:a.btn.btn-primary {:href "#/signin"} "Sign in"])]
+        [:a.btn.btn-primary {:href "#" :on-click (fn [e] (.preventDefault e) (navigate! :signin))} "Sign in"])]
      (when-let [n (:notice @app-state)]
        [:div.flash.flash-info n])
      (into [:div] body)]))
 
-;; -- hash router ---------------------------------------------------------------
+;; -- reitit router ---------------------------------------------------------------
 ;; Routes: #/ (home), #/join, #/games, #/games/:id, #/signin, #/check-email
 ;; Refresh-safe: the URL is the source of truth for which page to show.
 
-(defn parse-route []
-  (let [hash (.. js/window -location -hash)
-        path (if (and hash (seq hash)) (subs hash 1) "/")
-        parts (remove empty? (str/split path #"/"))]
-    (cond
-      (empty? parts) {:view :home}
-      (= (first parts) "join") {:view :join}
-      (= (first parts) "games") (if-let [id (second parts)]
-                                  {:view :game :game-id (js/parseInt id)}
-                                  {:view :games})
-      (= (first parts) "signin") {:view :signin}
-      (= (first parts) "check-email") {:view :check-email}
-      (= (first parts) "choose-username") {:view :choose-username}
-      :else {:view :home})))
+(def routes
+  [["/" {:name :home :view :home}]
+   ["/join" {:name :join :view :join}]
+   ["/games" {:name :games :view :games}]
+   ["/games/:id" {:name :game :view :game}]
+   ["/signin" {:name :signin :view :signin}]
+   ["/check-email" {:name :check-email :view :check-email}]
+   ["/choose-username" {:name :choose-username :view :choose-username}]])
 
-(defn navigate! [path]
-  (set! (.. js/window -location -hash) path))
+(def router (rfc/router routes))
+
+(defn navigate!
+  "Navigate by route name. Sets the hash which triggers hashchange -> handle-route!."
+  ([route]
+   (let [match (rfc/match-by-name router route)]
+     (set! (.. js/window -location -hash) (str "#" (:path match)))))
+  ([route params]
+   (let [match (rfc/match-by-name router route params)]
+     (set! (.. js/window -location -hash) (str "#" (:path match))))))
 
 (defn handle-route! []
-  (let [{:keys [view game-id]} (parse-route)]
-    ;; hashchange fires outside React's event system; defer the swap!
-    ;; so Reagent's re-render runs after the current event loop.
-    (js/setTimeout
-     (fn []
-       (swap! app-state assoc :view view)
-       (case view
-         :games (fetch-games!)
-         :home (fetch-games!)
-         :game (when game-id (load-game! game-id))
-         nil))
-     0)))
+  (let [hash (.. js/window -location -hash)
+        path (if (and hash (seq hash)) (subs hash 1) "/")
+        match (rfc/match-by-path router path)
+        {:keys [path-params data]} match
+        {:keys [view]} data
+        game-id (when-let [id (:id path-params)] (js/parseInt id))
+        prev-view (:view @app-state)
+        prev-game-id (:game-id @app-state)]
+    (when-not (and (= view prev-view) (= game-id prev-game-id))
+      (js/setTimeout
+       (fn []
+         (swap! app-state assoc :view view :game-id game-id)
+         (case view
+           :games (fetch-games!)
+           :home (fetch-games!)
+           :game (when game-id (load-game! game-id))
+           nil))
+       0))))
 
 (defn init-router! []
   (.addEventListener js/window "hashchange" handle-route!)
@@ -343,7 +356,7 @@
       [:p "A multiplayer card game."]
       [:div.flex-row
        [:button.btn.btn-primary {:on-click do-create!} "Create Game"]
-       [:button.btn.btn-secondary {:on-click #(navigate! "/games")} "My Games"]]]
+       [:button.btn.btn-secondary {:on-click #(navigate! :games)} "My Games"]]]
      (when (seq active-games)
        [:div.card
         [:h3 "Your Active Games"]
@@ -351,7 +364,7 @@
          (for [g active-games]
            ^{:key (:id g)}
            [:li
-            [:a {:href (str "#/games/" (:id g))}
+            [:a {:href "#" :on-click (fn [e] (.preventDefault e) (navigate! :game {:id (:id g)}))}
              (str "Game " (:short_code g)
                   (when (:status g) (str " - " (:status g))))]])]])]))
 
@@ -375,7 +388,7 @@
     [layout "Games"
      [:div.flex-between.mb-2
       [:h2 {:style {:margin 0}} "Active Games"]
-      [:button.btn.btn-primary {:on-click #(navigate! "/join")} "Join with Code"]]
+      [:button.btn.btn-primary {:on-click #(navigate! :join)} "Join with Code"]]
      [:div.card
       [:button.btn.btn-primary.mb-2 {:on-click do-create!} "Create New Game"]
       (if (seq active-games)
@@ -384,7 +397,7 @@
            ^{:key (:id g)}
            [:li.flex-between
             [:span (str "Game " (:short_code g))]
-            [:a.btn.btn-primary {:href (str "#/games/" (:id g))} "Continue"]])]
+            [:a.btn.btn-primary {:href "#" :on-click (fn [e] (.preventDefault e) (navigate! :game {:id (:id g)}))} "Continue"]])]
         [:p "No active games. Create one!"])]
      (when (seq finished-games)
        [:div
@@ -396,7 +409,7 @@
             ^{:key (:id g)}
             [:li.flex-between
              [:span (str "Game " (:short_code g))]
-             [:a.btn.btn-secondary {:href (str "#/games/" (:id g))} "View"]])]]])]))
+             [:a.btn.btn-secondary {:href "#" :on-click (fn [e] (.preventDefault e) (navigate! :game {:id (:id g)}))} "View"]])]]])]))
 
 (defn effect-class [t]
   (cond
@@ -415,10 +428,36 @@
       (= type "suit-selected") (str "Active suit: " suit)
       :else type)))
 
+(defn build-game-state
+  "Construct a kadi.game/play-view-compatible state map from DB rows.
+   play-view expects :players, :zones/hands, :current-player-index —
+   our Supabase schema stores these separately."
+  [game player-rows hands]
+  (let [players (mapv (fn [p] {:id (:player_id p)
+                               :name (or (get-in p [:profiles :username])
+                                         (str "Seat " (inc (:seat p))))
+                               :status (keyword (or (:status p) "normal"))})
+                      player-rows)
+        hands-map (into {} (map (fn [h] [(:player_id h) (vec (:cards h))]) hands))
+        state-json (:state game)
+        current-id (str (:current_player_id game))
+        current-idx (or (first (keep-indexed
+                                (fn [i p] (when (= (str (:player_id p)) current-id) i))
+                                player-rows)) 0)]
+    (merge state-json
+           {:players players
+            :zones/hands hands-map
+            :current-player-index current-idx
+            :status (keyword (or (:status game) (:status state-json) "lobby"))
+            :winner (:winner state-json)})))
+
 (defn game-lobby-view []
   (let [{:keys [game player-rows player-count user-id]} @app-state
         short-code (:short_code game)
-        can-start? (>= player-count 2)]
+        can-start? (>= player-count 2)
+        ;; Creator = seat 0 (first player), matching lobby-status-fragment.
+        creator? (= 0 (:seat (first (filter #(= (str (:player_id %)) (str user-id)) player-rows))))
+        seated? (some #(= (str (:player_id %)) (str user-id)) player-rows)]
     [:div
      [:div.card
       [:h2 "Game Lobby"]
@@ -439,91 +478,148 @@
            ^{:key i}
            [:li (str "Player " (inc i))]))]]
      [:div.card
-      (if can-start?
+      (cond
+        (and seated? can-start? creator?)
         [:button.btn.btn-primary {:on-click do-start!} "Start Game"]
-        [:p "Waiting for more players... (need at least 2)"])]]))
+
+        (and seated? can-start? (not creator?))
+        [:p "Waiting for the game creator to start..."]
+
+        seated?
+        [:p "Waiting for more players... (need at least 2)"]
+
+        :else
+        [:button.btn.btn-primary {:on-click do-join!} "Join Game"])]]))
 
 (defn game-view []
-  (let [{:keys [game hand my-status my-seat player-count user-id selected declare? maintain?]} @app-state
-        state (:state game)
-        status (or (:status game) (:status state))
-        my-turn? (= (str (:current_player_id game)) (str user-id))
-        effects (or (:effects state) [])
-        pending-select? (some #(= (:type %) "select-suit") effects)
-        pending-answer? (some #(= (:type %) "awaiting-answer") effects)
-        pending-penalty? (some #(= (:type %) "penalty") effects)
-        finished? (= status "finished")
-        lobby? (= status "lobby")]
-    (if lobby?
+  (let [{:keys [game player-rows hand user-id selected declare? maintain?]} @app-state
+        state (build-game-state game player-rows [{:player_id user-id :cards hand}])
+        vm (game/play-view state (str user-id))
+        {:keys [my-turn? finished? winner-name current-name top-card deck-count
+                direction banner penalty? penalty-draw-count players my-hand
+                my-status mode]} vm
+        short-code (:short_code game)
+        effects (or (:effects (:state game)) [])
+        pending-select? (= mode :select-suit)
+        pending-answer? (= mode :answer)
+        pending-penalty? penalty?]
+    (if (= mode :lobby)
       [game-lobby-view]
-      [:div.game-content {:class (when (and (not my-turn?) (not finished?)) "is-waiting")}
-     [:div.game-state-zone
-      [:span.game-code-chip (:short_code game)]
-      [:div.hero-card-area
-       [:div {:class (str "top-card " (suit-class (:top_card state)))}
-        (card-label (:top_card state))]]
-      [:p.game-meta
-       "Direction: " (:direction state)
-       " • Seat " my-seat " of " player-count
-       (when (= my-status "kadi") " • Kadi declared")]]
-     (when finished?
-       [:div.game-finished-banner
-        [:h2 "Game over"]
-        [:p (if (= (:winner state) user-id) "You won!" "Winner decided.")]
-        [:button.btn {:on-click #(navigate! "/")} "Back to home"]])
-     (for [e effects]
-       ^{:key (str (:type e) (:penalty-type e) (:suit e))}
-       [:div {:class (str "effect-banner " (effect-class (:type e)))}
-        (effect-text e)])
-     (when (and (not my-turn?) (not finished?))
-       [:div.waiting-label "Waiting for other players…"])
-     [:div
-      [:h2 {:style {:margin 0}} "Your hand"]
-      [:div.hand
-       (for [c hand]
-         ^{:key c}
-         [:div {:class (str "playing-card " (suit-class c)
-                            (when (selected c) " selected"))
-                :on-click #(swap! app-state update :selected
-                                  (fn [s] (if (s c) (disj s c) (conj s c))))}
-          (card-label c)])]]
-     (when (and my-turn? (not finished?))
-       [:div.action-area
-        [:div.action-buttons
-         (cond
-           pending-penalty?
-           [:span
-            [:button.btn.btn-danger.btn-action-accept {:on-click do-accept!} "Accept penalty"]
-            [:span " or block with a matching 2/3 or Ace"]]
+      [:div.game-content {:class (str (when my-turn? " is-active-turn")
+                                      (when (and (not my-turn?) (not finished?)) " is-waiting"))}
+       (when finished?
+         [:div.game-finished-banner
+          [:h2 "🎉 Game Finished! 🎉"]
+          [:p "Winner: " (or winner-name "—")]
+          [:button.btn {:on-click #(navigate! :games)} "Back to Games"]])
+       [:div.game-state-zone
+        [:span.game-code-chip short-code]
+        (when (and banner (not= :none (:kind banner)))
+          [:div {:class (str "effect-banner " (name (:kind banner)))}
+           (:text banner)])
+        (when top-card
+          [:div.hero-card-area
+           [:div {:class (str "top-card " (suit-class top-card))}
+            (card-label top-card)]])
+        [:p.game-meta
+         (str deck-count " cards in deck")
+         (when direction (str " • " (str/capitalize (name direction))))
+         (when (= my-status :kadi) " • Kadi declared")]]
+       [:div.scoreboard
+        (for [p players]
+          ^{:key (:id p)}
+          [:div {:class (str "scoreboard__row"
+                             (when (:current? p) " scoreboard__row--active")
+                             (when (:kadi? p) " scoreboard__row--kadi"))}
+           [:span.scoreboard__name (:name p)]
+           [:span.scoreboard__cards
+            (for [_ (range (:hand-count p))]
+              ^{:key (str (:id p) "-" (rand-int 10000))}
+              [:span.scoreboard__mini-card])]
+           [:span.scoreboard__status (:status-text p)]])]
+       (when (some? my-status)
+         [:div.card {:id "my-hand"}
+          [:h3 "Your Hand"]
+          (when (and (not my-turn?) (not finished?))
+            [:p.waiting-label (str "Waiting for " current-name "...")])
+          (cond
+            (= mode :cardless)
+            [:div.action-area
+             [:div.effect-banner.cardless-warning
+              [:p {:style {:margin 0 :font-weight "bold"}}
+               "⚠️ You are CARDLESS — you must draw a card first!"]]
+             [:div.action-buttons
+              [:button.btn.btn-primary.btn-action {:on-click do-draw!} "Draw Card"]]]
 
-           pending-answer?
-           [:button.btn.btn-primary.btn-action-block {:on-click do-answer!} "Answer (draw)"]
+            (= mode :answer)
+            (list
+             [:div.hand
+              (for [c my-hand]
+                ^{:key c}
+                [:div {:class (str "playing-card " (suit-class c))}
+                 (card-label c)])]
+             [:div.action-area
+              [:div.action-buttons
+               [:button.btn.btn-primary.btn-action {:on-click do-answer!} "Draw to Answer"]]])
 
-           :else
-           [:span
-            [:button.btn.btn-primary.btn-action-block
-             {:disabled (empty? selected) :on-click do-play!} "Play"]
-            [:button.btn.btn-secondary {:on-click do-draw!} "Draw"]])]
-        (when pending-select?
-          [:div.suit-picker
-           (for [[s g] [["S" "♠"] ["H" "♥"] ["D" "♦"] ["C" "♣"]]]
-             ^{:key s} [:button.btn.btn-secondary {:on-click #(do-suit! s)} g])])
-        (when (and (= my-status "kadi") (not pending-answer?) (not pending-penalty?))
-          [:div.maintain-kadi-section
-           [:label.kadi-toggle-inline
-            [:input {:type "checkbox" :checked maintain?
-                     :on-change #(swap! app-state assoc :maintain?
-                                        (-> % .-target .-checked))}]
-            [:span.toggle-slider-sm]
-            [:span.kadi-toggle-text-sm "Keep Kadi when drawing"]]])
-        (when (and (not= my-status "kadi") (seq hand))
-          [:label.kadi-toggle-inline
-           [:input {:type "checkbox" :checked declare?
-                    :on-change #(swap! app-state assoc :declare?
-                                       (-> % .-target .-checked))}]
-           [:span.toggle-slider-sm]
-           [:span.kadi-toggle-text-sm "Declare Kadi on this play"]])])
-     [:details [:summary "Debug state"] [:pre (str game)]]])))
+            (= mode :select-suit)
+            (list
+             [:div.hand
+              (for [c my-hand]
+                ^{:key c}
+                [:div {:class (str "playing-card " (suit-class c))}
+                 (card-label c)])]
+             [:div.mt-2
+              [:p {:style {:font-weight "500"}} "Select a suit:"]
+              [:div.suit-picker
+               (for [[s glyph] [["S" "♠"] ["H" "♥"] ["D" "♦"] ["C" "♣"]]]
+                 ^{:key s}
+                 [:button.btn.btn-secondary {:on-click #(do-suit! s)}
+                  (str glyph " " (str/capitalize (name (keyword s))))])]])
+
+            :else
+            [:div
+             [:div.hand
+              (for [c my-hand]
+                ^{:key c}
+                [:div {:class (str "playing-card " (suit-class c)
+                                   (when (selected c) " selected"))
+                       :on-click #(swap! app-state update :selected
+                                         (fn [s] (if (s c) (disj s c) (conj s c))))}
+                 (card-label c)])]
+             (when (and my-turn? (not finished?))
+               [:div.action-area
+                [:div.action-buttons
+                 (if pending-penalty?
+                   [:span
+                    [:button.btn.btn-primary.btn-action-block
+                     {:disabled (empty? selected) :on-click do-play!}
+                     "Select a Card to Block"]
+                    [:button.btn.btn-danger-outline.btn-action-accept
+                     {:on-click do-accept!}
+                     (str "Accept — Draw " penalty-draw-count)]]
+                   [:span
+                    [:button.btn.btn-primary.btn-action-block
+                     {:disabled (empty? selected) :on-click do-play!}
+                     "Play Selected"]
+                    [:button.btn.btn-secondary.btn-action-accept
+                     {:on-click do-draw!} "Draw Card"]])]
+                (when (and (not= my-status :kadi) (seq my-hand))
+                  [:label.kadi-toggle-inline
+                   [:input {:type "checkbox" :checked declare?
+                            :on-change #(swap! app-state assoc :declare?
+                                               (-> % .-target .-checked))}]
+                   [:span.toggle-slider-sm]
+                   [:span.kadi-toggle-text-sm "Declare Kadi"]])
+                (when (and (= my-status :kadi) (not pending-answer?) (not pending-penalty?))
+                  [:div.maintain-kadi-section
+                   [:label.kadi-toggle-inline
+                    [:input {:type "checkbox" :checked maintain?
+                             :on-change #(swap! app-state assoc :maintain?
+                                                (-> % .-target .-checked))}]
+                    [:span.toggle-slider-sm]
+                    [:span.kadi-toggle-text-sm "Keep Kadi when drawing"]]])])])])
+       [:details [:summary "Debug state"] [:pre (str game)]]])))
 
 (defn check-email-view []
   (let [email (:email @app-state)]
@@ -532,7 +628,7 @@
       [:h2 "Check your email"]
       [:p "We sent a sign-in link to " [:strong email]
        ". Click the link in the email to sign in. The link expires in 30 minutes."]
-      [:p [:a {:href "#/signin"} "Didn't receive it? Try again"]]]]))
+      [:p [:a {:href "#" :on-click (fn [e] (.preventDefault e) (navigate! :signin))} "Didn't receive it? Try again"]]]]))
 
 ;; Form-2 component: inner fn runs each render and dereferences @app-state,
 ;; so Reagent tracks it and re-renders on atom changes.
@@ -555,11 +651,9 @@
 (defonce react-root (atom nil))
 
 (defn ^:dev/after-load start []
+  (init-router!)
   (let [container (.getElementById js/document "app")
         root (or @react-root (reset! react-root (rdom/create-root container)))]
-    ;; NOTE: rdom/render takes [root element], not [element container].
-    ;; Swapping them fails with "root.render is not a function" and the app
-    ;; sits on Loading... forever (caught headless via jsdom, 2026-12-06).
     (rdom/render root [root-view])))
 
 (defn init []
