@@ -246,12 +246,12 @@
         has-ace? (some #{"A"} ranks)
         active-penalty (first (filter #(= :penalty (:type %)) (:effects state)))
         has-active-penalty? (some? active-penalty)
-        
+
         ;; Use the previous top card (before Ace was played) as the blocked card
         ;; This is the penalty card (2 or 3) that the Ace is blocking
         blocked-card (when (and has-ace? has-active-penalty?)
                        prev-top-card)]
-    
+
     (cond-> state
       ;; King reverses direction
       (some #{"K"} ranks)
@@ -261,10 +261,10 @@
       ;; (NO suit selection when blocking)
       (and has-ace? has-active-penalty? blocked-card)
       (-> (update :effects #(remove (fn [e] (= :penalty (:type e))) %))
-          (update :effects conj {:type :suit-selected 
-                                  :suit (:suit blocked-card)
-                                  :blocked-penalty true
-                                  :blocked-card-rank (:rank blocked-card)}))
+          (update :effects conj {:type :suit-selected
+                                 :suit (:suit blocked-card)
+                                 :blocked-penalty true
+                                 :blocked-card-rank (:rank blocked-card)}))
 
       ;; Ace without penalty: trigger suit selection (normal behavior)
       (and has-ace? (not has-active-penalty?))
@@ -388,7 +388,7 @@
         {:kind :penalty
          :draw-count draw-count
          :text (if my-turn?
-                 (str "⚠️ Penalty active (" draw-count " cards)! Play " penalty-type " to block, or accept.")
+                 (str "⚠️ Penalty active (" draw-count " cards)! Play " penalty-type " or Ace to block, or accept.")
                  (str "⚠️ Penalty active (" draw-count " cards). Waiting for " current-name "."))})
 
       select-suit
@@ -526,12 +526,12 @@
                                 :maintain-kadi? maintain-kadi?
                                 :timestamp (schema/now)})})))
 
-(defn validate-play-cards [state player-id cards]  (cond
-    (not= :live (game-status state)) {:error "Game is not live"}
-    (not (get-player state player-id)) {:error "Player not in game"}
-    (not= player-id (current-player-id state)) {:error "Not your turn"}
-    (empty? cards) {:error "Must play at least one card"}
-    :else (validation/validate-play (with-embedded-hands state) player-id cards)))
+(defn validate-play-cards [state player-id cards] (cond
+                                                    (not= :live (game-status state)) {:error "Game is not live"}
+                                                    (not (get-player state player-id)) {:error "Player not in game"}
+                                                    (not= player-id (current-player-id state)) {:error "Not your turn"}
+                                                    (empty? cards) {:error "Must play at least one card"}
+                                                    :else (validation/validate-play (with-embedded-hands state) player-id cards)))
 
 (defn play-cards-cmd [state player-id cards & {:keys [declare-kadi?] :or {declare-kadi? false}}]
   (let [v (validate-play-cards state player-id cards)]
@@ -651,13 +651,13 @@
                 (check-cardless player-id normalized-cards)
                 ;; Step 4: Check for win (if still in :kadi and hand empty)
                 (as-> s
-                  (let [player (get-player s player-id)
-                        hand (get-hand s player-id)]
-                    (if (and (= :kadi (:status player)) (empty? hand))
-                      (-> s
-                          (assoc :status :finished)
-                          (assoc :winner player-id))
-                      s)))
+                      (let [player (get-player s player-id)
+                            hand (get-hand s player-id)]
+                        (if (and (= :kadi (:status player)) (empty? hand))
+                          (-> s
+                              (assoc :status :finished)
+                              (assoc :winner player-id))
+                          s)))
                 (maybe-advance-turn normalized-cards))
       timestamp (update-in [:meta :updated-at] (constantly timestamp)))))
 

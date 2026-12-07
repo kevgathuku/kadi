@@ -1612,7 +1612,7 @@
       (is (= :penalty (get-in mine [:banner :kind])))
       (is (= 2 (:penalty-draw-count mine)))
       (is (true? (:penalty? mine)))
-      (is (str/includes? (get-in mine [:banner :text]) "Play two to block"))
+      (is (str/includes? (get-in mine [:banner :text]) "Play two or Ace to block"))
       (is (str/includes? (get-in theirs [:banner :text]) "Waiting for"))))
 
   (testing "select-suit and suit-selected banners"
