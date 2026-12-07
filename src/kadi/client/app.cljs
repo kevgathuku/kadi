@@ -56,16 +56,24 @@
   (unwrap (-> db/client (.from "games") (.select "*") (.eq "id" game-id) (.single))
           (fn [game]
             (swap! app-state assoc :game game)
+            ;; hands may return array or single object depending on RLS + supabase-js
             (unwrap (-> db/client (.from "hands") (.select "cards")
                         (.eq "game_id" game-id) (.maybeSingle))
-                    (fn [row] (swap! app-state assoc :hand (or (:cards row) []))))
+                    (fn [row]
+                      (let [cards (cond
+                                    (vector? row) (:cards (first row))
+                                    (map? row) (:cards row)
+                                    :else [])]
+                        (swap! app-state assoc :hand (or cards [])))))
             (unwrap (-> db/client (.from "game_players") (.select "status,seat")
                         (.eq "game_id" game-id)
                         (.eq "player_id" (:user-id @app-state))
                         (.maybeSingle))
-                    (fn [row] (swap! app-state assoc
-                                     :my-status (or (:status row) "normal")
-                                     :my-seat (or (:seat row) 0)))))))
+                    (fn [row]
+                      (let [data (if (vector? row) (first row) row)]
+                        (swap! app-state assoc
+                               :my-status (or (:status data) "normal")
+                               :my-seat (or (:seat data) 0))))))))
 
 (defn refresh-count! [game-id]
   (unwrap (-> db/client (.from "game_players") (.select "player_id")
@@ -91,12 +99,17 @@
 ;; their definitions below (ClojureScript requires declare for forward refs).
 (declare fetch-player-names! fetch-games! navigate!)
 
-(defn load-game! [game-id]
-  (refresh-game! game-id)
-  (refresh-count! game-id)
-  (fetch-player-names! game-id)
-  (subscribe-game! game-id)
-  (swap! app-state assoc :selected #{} :declare? false))
+(defn load-game!
+  "Load a game by short code. Looks up the game ID internally."
+  [short-code]
+  (unwrap (-> db/client (.from "games") (.select "*") (.eq "short_code" short-code) (.single))
+          (fn [game]
+            (let [game-id (:id game)]
+              (swap! app-state assoc :game game :selected #{} :declare? false)
+              (refresh-game! game-id)
+              (refresh-count! game-id)
+              (fetch-player-names! game-id)
+              (subscribe-game! game-id)))))
 
 (defn fetch-games! []
   "Load the user's games (active + finished) with player counts."
@@ -185,15 +198,13 @@
 (defn do-create! []
   (let [code (let [c (:code @app-state)] (if (empty? c) (game/generate-short-code) c))]
     (unwrap (.rpc db/client "create_game" (clj->js {:p_short_code code}))
-            (fn [game-id]
-              (load-game! game-id)
-              (navigate! :game {:id game-id})))))
+            (fn [_]
+              (navigate! :game {:code code})))))
 
 (defn do-join! []
   (unwrap (.rpc db/client "join_game" (clj->js {:p_short_code (:code @app-state)}))
-          (fn [game-id]
-            (load-game! game-id)
-            (navigate! :game {:id game-id}))))
+          (fn [_]
+            (navigate! :game {:code (:code @app-state)}))))
 
 (defn do-start! []
   (unwrap (.rpc db/client "start_game" (clj->js {:p_game_id (:id (:game @app-state))}))
@@ -306,7 +317,7 @@
   [["/" {:name :home :view :home}]
    ["/join" {:name :join :view :join}]
    ["/games" {:name :games :view :games}]
-   ["/games/:id" {:name :game :view :game}]
+   ["/games/:code" {:name :game :view :game}]
    ["/signin" {:name :signin :view :signin}]
    ["/check-email" {:name :check-email :view :check-email}]
    ["/choose-username" {:name :choose-username :view :choose-username}]])
@@ -328,17 +339,17 @@
         match (rfc/match-by-path router path)
         {:keys [path-params data]} match
         {:keys [view]} data
-        game-id (when-let [id (:id path-params)] (js/parseInt id))
+        code (:code path-params)
         prev-view (:view @app-state)
-        prev-game-id (:game-id @app-state)]
-    (when-not (and (= view prev-view) (= game-id prev-game-id))
+        prev-code (:game-code @app-state)]
+    (when-not (and (= view prev-view) (= code prev-code))
       (js/setTimeout
        (fn []
-         (swap! app-state assoc :view view :game-id game-id)
+         (swap! app-state assoc :view view :game-code code)
          (case view
            :games (fetch-games!)
            :home (fetch-games!)
-           :game (when game-id (load-game! game-id))
+           :game (when code (load-game! code))
            nil))
        0))))
 
@@ -401,7 +412,7 @@
          (for [g active-games]
            ^{:key (:id g)}
            [:li
-            [:a {:href "#" :on-click (fn [e] (.preventDefault e) (navigate! :game {:id (:id g)}))}
+            [:a {:href "#" :on-click (fn [e] (.preventDefault e) (navigate! :game {:code (:short_code g)}))}
              (game-label g)]])]])]))
 
 (defn join-view []
@@ -433,7 +444,7 @@
            ^{:key (:id g)}
            [:li.flex-between
             [:span (game-label g)]
-            [:a.btn.btn-primary {:href "#" :on-click (fn [e] (.preventDefault e) (navigate! :game {:id (:id g)}))} "Continue"]])]
+            [:a.btn.btn-primary {:href "#" :on-click (fn [e] (.preventDefault e) (navigate! :game {:code (:short_code g)}))} "Continue"]])]
         [:p "No active games. Create one!"])]
      (when (seq finished-games)
        [:div
@@ -445,7 +456,7 @@
             ^{:key (:id g)}
             [:li.flex-between
              [:span (game-label g)]
-             [:a.btn.btn-secondary {:href "#" :on-click (fn [e] (.preventDefault e) (navigate! :game {:id (:id g)}))} "View"]])]]])]))
+             [:a.btn.btn-secondary {:href "#" :on-click (fn [e] (.preventDefault e) (navigate! :game {:code (:short_code g)}))} "View"]])]]])]))
 
 (defn effect-class [t]
   (cond
@@ -466,29 +477,34 @@
 
 (defn build-game-state
   "Construct a kadi.game/play-view-compatible state map from DB rows.
-   Converts string cards (\"8H\") to kadi.cards maps ({:suit :hearts :rank \"8\")."
+   Converts string cards (\"8H\") to kadi.cards maps ({:suit :hearts :rank \"8\").
+   All player IDs are strings to match play-view's lookups.
+   IMPORTANT: keys must be nested [:zones :hands] not :zones/hands —
+   play-view uses (get-in state [:zones :hands ...])."
   [game player-rows hands]
-  (let [players (mapv (fn [p] {:id (:player_id p)
+  (let [players (mapv (fn [p] {:id (str (:player_id p))
                                :name (or (get-in p [:profiles :username])
                                          (str "Seat " (inc (:seat p))))
                                :status (keyword (or (:status p) "normal"))})
                       player-rows)
-        hands-map (into {} (map (fn [h] [(:player_id h)
+        hands-map (into {} (map (fn [h] [(str (:player_id h))
                                          (vec (keep db-card->game-card (:cards h)))])
                                 hands))
         state-json (:state game)
         current-id (str (:current_player_id game))
         current-idx (or (first (keep-indexed
                                 (fn [i p] (when (= (str (:player_id p)) current-id) i))
-                                player-rows)) 0)]
-    (merge state-json
-           {:players players
-            :zones/hands hands-map
-            :current-player-index current-idx
-            :status (keyword (or (:status game) (:status state-json) "lobby"))
-            :winner (:winner state-json)
-            :top-card (db-card->game-card (:top_card state-json))
-            :played-stack (mapv db-card->game-card (:played_stack state-json))})))
+                                player-rows)) 0)
+        played (mapv db-card->game-card (:played_stack state-json))]
+    {:players players
+     :zones {:hands hands-map
+             :played-stack played
+             :deck []}
+     :current-player-index current-idx
+     :status (keyword (or (:status game) (:status state-json) "lobby"))
+     :winner (:winner state-json)
+     :direction (keyword (or (:direction state-json) "clockwise"))
+     :effects (or (:effects state-json) [])}))
 
 (defn game-lobby-view []
   (let [{:keys [game player-rows player-count user-id]} @app-state
