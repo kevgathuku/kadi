@@ -17,7 +17,7 @@
 (defonce app-state
   (r/atom {:view :loading :user-id nil :email nil :username nil :email-input "" :username-input ""
            :notice nil :game nil :hand [] :my-status "normal" :my-seat 0
-           :player-count 1 :selected #{} :code "" :declare? false :maintain? false}))
+           :player-count 1 :selected [] :code "" :declare? false :maintain? false}))
 
 (defonce channel (atom nil))
 
@@ -89,7 +89,7 @@
             (let [arr (if (array? rows) rows (clj->js rows))
                   counts (into {} (map (fn [r] [(str (aget r "player_id"))
                                                 (aget r "hand_count")])
-                                      (array-seq arr)))]
+                                       (array-seq arr)))]
               (swap! app-state assoc :hand-counts counts)))))
 
 (defn refresh-count! [game-id]
@@ -122,7 +122,7 @@
   (unwrap (-> db/client (.from "games") (.select "*") (.eq "short_code" short-code) (.single))
           (fn [game]
             (let [game-id (:id game)]
-              (swap! app-state assoc :game game :selected #{} :declare? false)
+              (swap! app-state assoc :game game :selected [] :declare? false)
               (refresh-game! game-id)
               (refresh-pile! game-id)
               (refresh-hand-counts! game-id)
@@ -188,7 +188,7 @@
             (reset! app-state {:view :signin :user-id nil :email nil :username nil :email-input "" :username-input ""
                                :notice nil :game nil :hand [] :my-status "normal"
                                :my-seat 0 :player-count 1
-                               :selected #{} :code "" :declare? false :maintain? false})
+                               :selected [] :code "" :declare? false :maintain? false})
             (navigate! :signin))))
 
 (defn db-card->game-card
@@ -244,7 +244,7 @@
                   (clj->js {:p_game_id (:id game)
                             :p_cards (vec (keep game-card->db selected))
                             :p_declare_kadi (boolean declare?)}))
-            (fn [_] (swap! app-state assoc :selected #{} :declare? false)))))
+            (fn [_] (swap! app-state assoc :selected [] :declare? false)))))
 
 (defn do-draw! []
   (let [{:keys [game maintain?]} @app-state]
@@ -512,8 +512,8 @@
                           :type (keyword v)
                           :penalty-type (keyword v)
                           :suit (case v "H" :hearts "D" :diamonds "C" :clubs "S" :spades v)
-                          v)])))
-                e))
+                          v)]))
+                e)))
 
 (defn build-game-state
   "Construct a kadi.game/play-view-compatible state map from DB rows.
@@ -532,7 +532,7 @@
         ;; (count (get-hand ...)) for :hand-count).
         my-cards (into {} (map (fn [h] [(str (:player_id h))
                                         (vec (keep db-card->game-card (:cards h)))])
-                              hands))
+                               hands))
         hands-map (into {} (map (fn [p]
                                   (let [pid (str (:player_id p))]
                                     [pid (or (get my-cards pid)
@@ -692,27 +692,36 @@
                (for [c my-hand]
                  ^{:key (game-card->display c)}
                  [:div {:class (str "playing-card " (game-card->suit-class c)
-                                    (when (selected c) " selected"))
+                                    (when (some #{c} selected) " selected"))
                         :on-click #(swap! app-state update :selected
-                                          (fn [s] (if (s c) (disj s c) (conj s c))))}
+                                          (fn [s] (if (some #{c} s)
+                                                    (vec (remove #{c} s))
+                                                    (conj (vec s) c))))}
                   (game-card->display c)])]
               (when (and my-turn? (not finished?))
                 [:div.action-area
                  [:div.action-buttons
-                  (if pending-penalty?
-                    (list
-                     [:button.btn.btn-primary.btn-action-block
-                      {:key "block" :disabled (empty? selected) :on-click do-play!}
-                      "Select a Card to Block"]
-                     [:button.btn.btn-danger-outline.btn-action-accept
-                      {:key "accept" :on-click do-accept!}
-                      (str "Accept — Draw " penalty-draw-count)])
-                    (list
-                     [:button.btn.btn-primary.btn-action-block
-                      {:key "play" :disabled (empty? selected) :on-click do-play!}
-                      "Play Selected"]
-                     [:button.btn.btn-secondary.btn-action-accept
-                      {:key "draw" :on-click do-draw!} "Draw Card"]))]
+                  (let [selected-labels (str/join ", " (map game-card->display selected))
+                        block-btn-text (if (empty? selected)
+                                         "Select a Card to Block"
+                                         (str "Play " selected-labels " to Block"))
+                        play-btn-text (if (empty? selected)
+                                        "Play Selected"
+                                        (str "Play " selected-labels))]
+                    (if pending-penalty?
+                      (list
+                       [:button.btn.btn-primary.btn-action-block
+                        {:key "block" :disabled (empty? selected) :on-click do-play!}
+                        block-btn-text]
+                       [:button.btn.btn-danger-outline.btn-action-accept
+                        {:key "accept" :on-click do-accept!}
+                        (str "Accept — Draw " penalty-draw-count)])
+                      (list
+                       [:button.btn.btn-primary.btn-action-block
+                        {:key "play" :disabled (empty? selected) :on-click do-play!}
+                        play-btn-text]
+                       [:button.btn.btn-secondary.btn-action-accept
+                        {:key "draw" :on-click do-draw!} "Draw Card"])))]
                  (when (and (not= my-status :kadi) (seq my-hand))
                    [:label.kadi-toggle-inline
                     [:input {:type "checkbox" :checked declare?
