@@ -1,5 +1,7 @@
 # Kadi Game Finishing Feature - Implementation Plan
 
+> Design record. Verify current behavior using the [code and contracts index](../../docs/README.md).
+
 **Date**: 2026-02-08  
 **Status**: Ready for Implementation  
 **Estimated Effort**: ~760 lines (code + tests + docs)

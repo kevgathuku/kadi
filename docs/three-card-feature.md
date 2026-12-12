@@ -1,5 +1,7 @@
 # Three Card Draw Penalty Feature (Feature 010)
 
+> Historical specification. Verify current behavior using the [code and contracts index](README.md).
+
 **Status**: ✅ Production Ready  
 **Version**: 1.0.0  
 **Added**: 2025-11-16  

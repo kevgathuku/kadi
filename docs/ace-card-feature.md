@@ -1,5 +1,7 @@
 # Ace Card Special Action
 
+> Historical specification. Verify current behavior using the [code and contracts index](README.md).
+
 **Feature**: Suit selection mechanic for Ace cards  
 **Status**: Implemented  
 **Added**: 2025-11-13  

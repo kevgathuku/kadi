@@ -1,5 +1,7 @@
 # Database Relationships & Cascade Behavior
 
+> Historical specification. Verify current behavior using the [code and contracts index](README.md).
+
 **Last Reviewed**: 2025-11-06  
 **Status**: ✅ Verified and Correct
 

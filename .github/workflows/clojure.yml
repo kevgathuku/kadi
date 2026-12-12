@@ -27,6 +27,7 @@ jobs:
       uses: DeLaGuardo/setup-clojure@13
       with:
         cli: latest
+        bb: latest
     
     - name: Cache clojure dependencies
       uses: actions/cache@v6
@@ -39,9 +40,8 @@ jobs:
         restore-keys: |
           ${{ runner.os }}-clojure-
     
-    - name: Lint (advisory, never fails the build)
-      run: clojure -M:lint
-      continue-on-error: true
+    - name: Check repository invariants
+      run: bb scripts/check-repo.bb
 
     - name: Run tests
       run: clojure -M:test

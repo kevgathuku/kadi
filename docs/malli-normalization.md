@@ -1,5 +1,7 @@
 # Malli Schema Normalization
 
+> Design record. Verify current behavior using the [code and contracts index](README.md).
+
 ## Overview
 
 The application uses [Malli](https://github.com/metosin/malli) for schema validation and normalization of domain objects. This ensures **consistent data types** throughout the application, regardless of whether data comes from:

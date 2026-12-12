@@ -1,5 +1,7 @@
 # Multi-Game Architecture Plan
 
+> Design record. Verify current behavior using the [code and contracts index](README.md).
+
 ## Goal
 
 Support multiple card games (starting with two) that share infrastructure but have distinct rules, views, and routes. Each game should be independently deployable under its own subdomain in the future.

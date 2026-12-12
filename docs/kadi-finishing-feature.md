@@ -1,5 +1,7 @@
 # Kadi Finishing Feature
 
+> Historical specification. Verify current behavior using the [code and contracts index](README.md).
+
 ## Overview
 
 The Kadi finishing feature implements the "calling Kadi" mechanic that allows players to declare their intention to finish the game and win. This is similar to calling "Uno" in the Uno card game.

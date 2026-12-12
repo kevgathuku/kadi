@@ -1,5 +1,7 @@
 # PlayValidator Action Suit Clarification
 
+> Historical specification. Verify current behavior using the [code and contracts index](README.md).
+
 ## Overview
 
 The PlayValidator has been refactored to clearly differentiate between two distinct game scenarios involving suit requirements:

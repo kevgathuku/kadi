@@ -1,5 +1,7 @@
 # Elixir Phoenix LiveView Implementation Reference
 
+> Design record. Verify current behavior using the [code and contracts index](README.md).
+
 ## Overview
 
 This document provides a reference for the archived Elixir/Phoenix LiveView implementation of Kadi, which exists in the `archive/elixir-implementation` branch. The LiveView version uses real-time WebSocket connections for multiplayer gameplay, compared to the current Clojure implementation which uses HTMX with polling.
