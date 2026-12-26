@@ -5,6 +5,7 @@
    game.css verbatim (public/css symlinks resources/public/css) so both
    clients look identical. Shared rules live in kadi.game (cards-qxk.2)."
   (:require [clojure.string :as str]
+            [cljs.pprint :as pprint]
             [reagent.core :as r]
             [reagent.dom.client :as rdom]
             [reitit.core :as rfc]
@@ -97,6 +98,9 @@
               (.eq "game_id" game-id))
           (fn [rows] (swap! app-state assoc :player-count (count rows)))))
 
+;; These are referenced before their definitions below.
+(declare fetch-player-names! fetch-games! navigate!)
+
 (defn subscribe-game!
   "One channel per game: any new event refetches (RLS-filtered per subscriber)."
   [game-id]
@@ -108,13 +112,14 @@
                     (clj->js {:event "INSERT" :schema "public"
                               :table "game_events"
                               :filter (str "game_id=eq." game-id)})
-                    (fn [_payload] (refresh-game! game-id) (refresh-count! game-id)))
+                    (fn [_payload]
+                      (refresh-game! game-id)
+                      (refresh-pile! game-id)
+                      (refresh-hand-counts! game-id)
+                      (refresh-count! game-id)
+                      (fetch-player-names! game-id)))
                (.subscribe))]
     (reset! channel ch)))
-
-;; Forward declarations: load-game! and layout reference these before
-;; their definitions below (ClojureScript requires declare for forward refs).
-(declare fetch-player-names! fetch-games! navigate!)
 
 (defn load-game!
   "Load a game by short code. Looks up the game ID internally."
@@ -607,7 +612,14 @@
         pending-select? (= mode :select-suit)
         pending-answer? (= mode :answer)
         pending-penalty? penalty?
-        can-block? (boolean can-block?)]
+        can-block? (boolean can-block?)
+        debug-state {:game (select-keys game [:id :short_code :status :state_sequence :current_player_id :state])
+                     :projection (select-keys state [:status :current-player-index :direction :effects :winner])
+                     :played-stack (get-in state [:zones :played-stack])
+                     :players players
+                     :my-hand my-hand
+                     :deck-count deck-count
+                     :view {:mode mode :my-turn? my-turn? :current-player current-name :banner banner}}]
     (if (= mode :lobby)
       [game-lobby-view]
       [layout (str "Game " short-code)
@@ -745,7 +757,9 @@
                                                  (-> % .-target .-checked))}]
                      [:span.toggle-slider-sm]
                      [:span.kadi-toggle-text-sm "Keep Kadi when drawing"]]])])])])
-        [:details [:summary "Debug state"] [:pre (str game)]]]])))
+        [:details [:summary "Debug state"]
+         [:pre {:style {:whiteSpace "pre-wrap" :overflowWrap "anywhere"}}
+          (with-out-str (pprint/pprint debug-state))]]]])))
 
 (defn check-email-view []
   (let [email (:email @app-state)]

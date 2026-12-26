@@ -1588,6 +1588,12 @@
             "Turn advances counter-clockwise to player 2")))))
 
 (deftest play-view-test
+  (testing "lobby view-model does not expose a turn before the game starts"
+    (let [vm (game/play-view (assoc (make-test-game) :status :lobby) 1)]
+      (is (= :lobby (:mode vm)))
+      (is (false? (:my-turn? vm)))
+      (is (false? (:poll? vm)))))
+
   (testing "normal turn view-model"
     (let [vm (game/play-view (make-test-game) 1)]
       (is (true? (:my-turn? vm)))

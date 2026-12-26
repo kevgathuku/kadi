@@ -421,12 +421,14 @@
         current (get players current-idx)
         current-name (:name current)
         my-player (first (filter #(= (:id %) player-id) players))
-        my-turn? (= player-id (:id current))
+        lobby? (= :lobby (:status state))
+        my-turn? (and (not lobby?) (= player-id (:id current)))
         finished? (= :finished (:status state))
         winner (when finished?
                  (first (filter #(= (:id %) (:winner state)) players)))
         penalty (get-effect state :penalty)
         mode (cond
+               lobby? :lobby
                finished? :finished
                (nil? my-player) :spectator
                (not my-turn?) :waiting
@@ -467,7 +469,7 @@
      :my-hand (or (when player-id (get-hand state player-id)) [])
      :my-status (:status my-player)
      :mode mode
-     :poll? (and (not my-turn?) (not finished?))}))
+     :poll? (and (not lobby?) (not my-turn?) (not finished?))}))
 
 (defn- validate-join [state {:keys [id name]}]
   (cond
