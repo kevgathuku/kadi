@@ -291,7 +291,8 @@
             (let [user (get-in data [:session :user])]
               (if user
                 (do (swap! app-state assoc :user-id (:id user) :email (:email user))
-                    (fetch-profile! (:id user)))
+                    (fetch-profile! (:id user))
+                    (when (#{:home :games} (:view @app-state)) (fetch-games!)))
                 (swap! app-state assoc :user-id nil :email nil :view :signin)))))
   (.onAuthStateChange
    (.-auth db/client)
@@ -305,7 +306,8 @@
          ;; mid-game.
          (when (= "SIGNED_IN" event)
            (swap! app-state assoc :user-id (:id user) :email (:email user))
-           (fetch-profile! (:id user)))
+           (fetch-profile! (:id user))
+           (when (#{:home :games} (:view @app-state)) (fetch-games!)))
          :else
          ;; No session: just show sign-in. NEVER call do-signout! here —
          ;; signOut fires another auth event, and calling it on every null
@@ -373,8 +375,8 @@
        (fn []
          (swap! app-state assoc :view view :game-code code)
          (case view
-           :games (fetch-games!)
-           :home (fetch-games!)
+           :games (when (:user-id @app-state) (fetch-games!))
+           :home (when (:user-id @app-state) (fetch-games!))
            :game (when code (load-game! code))
            nil))
        0))))
