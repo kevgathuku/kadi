@@ -53,9 +53,12 @@ select 'FAIL: anon hands' where exists (select 1 from hands);
 select 'FAIL: anon players' where exists (select 1 from game_players);
 select 'FAIL: anon secrets' where exists (select 1 from game_secrets);
 
--- No write policies exist anywhere: denies are structural, not situational.
-select 'FAIL: write policy exists' from pg_policies
- where schemaname = 'public' and cmd in ('INSERT', 'UPDATE', 'DELETE');
+-- Referee tables are written through RPCs. Profiles allow owner-managed writes.
+select format('FAIL: write policy %I on %I (%s)', policyname, tablename, cmd)
+  from pg_policies
+ where schemaname = 'public'
+   and tablename in ('games', 'game_players', 'game_events', 'hands', 'game_secrets')
+   and cmd in ('ALL', 'INSERT', 'UPDATE', 'DELETE');
 
 -- Cleanup as postgres.
 reset role;
