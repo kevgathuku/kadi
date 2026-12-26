@@ -1637,6 +1637,18 @@
                                   (game/update-player 1 #(assoc % :status :cardless))) 1)]
       (is (= :cardless (:mode vm)))))
 
+  (testing "a final question must be answered even when the player is cardless"
+    (doseq [rank ["Q" "8"]]
+      (let [card {:suit :hearts :rank rank}
+            state (-> (make-test-game)
+                      (clear-hand 1)
+                      (give-card 1 card)
+                      (set-top-card {:suit :hearts :rank "9"}))
+            played (:ok (game/play-cards-cmd state 1 [card] :declare-kadi? true))
+            vm (game/play-view played 1)]
+        (is (= :cardless (:my-status vm)))
+        (is (= :answer (:mode vm))))))
+
   (testing "finished game names the winner"
     (let [state (-> (make-test-game)
                     (clear-hand 1)

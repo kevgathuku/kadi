@@ -430,8 +430,8 @@
                finished? :finished
                (nil? my-player) :spectator
                (not my-turn?) :waiting
-               (= :cardless (:status my-player)) :cardless
                (has-effect? state :awaiting-answer) :answer
+               (= :cardless (:status my-player)) :cardless
                (has-effect? state :select-suit) :select-suit
                :else :play)]
     {:my-turn? my-turn?
