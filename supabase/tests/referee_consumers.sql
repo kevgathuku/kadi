@@ -55,7 +55,7 @@ begin
     (gcl, p1, array['KH']), (gcl, p2, array['5S']),
     (gwin, p1, array['5H']), (gwin, p2, array['9D']);
   insert into game_secrets (game_id, pile) values
-    (gpen, array['AH','KD','3C']), (gq, '{}'::text[]),
+    (gpen, array['AH']), (gq, '{}'::text[]),
     (gsuit, array['4H']), (gcl, array['6H']), (gwin, array['8S']);
 
   -- PENALTY: p1 plays 2H -> penalty, turn p2.
@@ -73,11 +73,14 @@ begin
     assert SQLERRM = 'Must block penalty with matching card or Ace', 'penalty enforced, got: ' || SQLERRM;
   end;
 
-  -- p2 accepts: +2 cards, penalty cleared, turn returns.
+  -- The second penalty draw must recycle the previous top card.
   r := accept_penalty(gpen);
-  assert (select array_length(cards, 1) from hands where game_id = gpen and player_id = p2) = 4, 'penalty drawn';
+  assert (select cards from hands where game_id = gpen and player_id = p2)
+    = array['4D','7S','AH','5H'], 'penalty draws from the pile and the recycled stack';
   assert not exists (select 1 from jsonb_array_elements(r->'effects') e where e->>'type' = 'penalty'), 'penalty cleared';
   assert r->>'current_player_id' = p1::text, 'turn returns after accept';
+  assert r->'played_stack' = '["2H"]'::jsonb,
+    format('penalty must leave only 2H on the played stack, got %s', r->'played_stack');
 
   -- QUESTION: p1 plays bare QH -> awaiting-answer, turn stays.
   perform set_config('request.jwt.claims', jsonb_build_object('sub', p1)::text, true);
