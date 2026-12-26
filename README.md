@@ -47,6 +47,24 @@ production hosts serve `/` normally). Supabase
 credentials are baked at compile time via `:closure-defines` in
 `shadow-cljs.edn`. `npm test` runs the shared game-logic suites under Node.
 
+### Browser game suite
+
+The Playwright suite drives two isolated browser sessions against the local
+Supabase referee. Start the local Supabase stack first, install Chromium once,
+then run:
+
+```bash
+supabase start
+npx playwright install chromium
+npm run test:e2e
+```
+
+The suite starts the Shadow app, creates temporary local players, creates and
+joins each game through the UI, and seeds deterministic post-start cards using
+the service key reported by `supabase status`. It refuses non-local Supabase
+URLs, removes its users and games, checks both rendered views after each move,
+and keeps Playwright traces plus a referee event log when a test fails.
+
 ### Docker
 
 ```bash

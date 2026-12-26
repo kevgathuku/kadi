@@ -41,6 +41,7 @@ Thumbs.db
 
 # Test output
 .kaocha/
+test-results/
 
 # Node / shadow-cljs
 node_modules/

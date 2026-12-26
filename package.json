@@ -4,7 +4,8 @@
   "version": "0.1.0",
   "description": "Kadi multiplayer card game - ClojureScript client (see cards-qxk.2)",
   "scripts": {
-    "test": "shadow-cljs compile test && node target/node-test.js"
+    "test": "shadow-cljs compile test && node target/node-test.js",
+    "test:e2e": "playwright test"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",

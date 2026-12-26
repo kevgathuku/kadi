@@ -70,3 +70,44 @@ jobs:
 
     - name: Run CLJS tests
       run: npm test
+
+  browser-e2e:
+    name: Browser game tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Prepare java
+      uses: actions/setup-java@v6
+      with:
+        distribution: 'temurin'
+        java-version: '21'
+
+    - name: Setup Node
+      uses: actions/setup-node@v6
+      with:
+        node-version: '24'
+        cache: 'npm'
+
+    - name: Install dependencies
+      run: npm ci
+
+    - name: Setup Supabase CLI
+      uses: supabase/setup-cli@v1
+      with:
+        version: latest
+
+    - name: Start local Supabase stack
+      run: supabase start
+
+    - name: Install Playwright Chromium
+      run: npx playwright install --with-deps chromium
+
+    - name: Run browser suite
+      run: npm run test:e2e
+
+    - name: Stop local Supabase stack
+      if: always()
+      run: supabase stop
