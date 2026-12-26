@@ -16,7 +16,7 @@ The audit covers the repository's Markdown entry points, Cursor rule, agent skil
 
 ## Fixed-budget evidence retrieval
 
-Run `python3 scripts/measure-context.py 410346c6ac504dd855bf491b0c324a60f2530220` from the repository root. The script compares the same three files in the same order against 15 pre-specified evidence strings for repository tasks. It counts only exact evidence visible in the first 1,200 whitespace-delimited words. Each ablation removes a single file while keeping the budget fixed.
+Run `bb scripts/measure-context.bb 410346c6ac504dd855bf491b0c324a60f2530220` from the repository root. The script compares the same three files in the same order against 15 pre-specified evidence strings for repository tasks. It counts only exact evidence visible in the first 1,200 whitespace-delimited words. Each ablation removes a single file while keeping the budget fixed.
 
 | Input | Evidence visible |
 | --- | ---: |
