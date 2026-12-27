@@ -1,5 +1,7 @@
 # DeckCard Query Functions
 
+> Historical specification. Verify current behavior using the [code and contracts index](README.md).
+
 This document describes the Rails-style "scopes" implemented as query functions in the Kadi project.
 
 ## Overview

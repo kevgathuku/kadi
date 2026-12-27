@@ -1,5 +1,7 @@
 # Kadi Architecture Plan: Hybrid HTMX + ClojureScript
 
+> Design record. Verify current behavior using the [code and contracts index](README.md).
+
 **Date:** 2026-02-08  
 **Status:** Proposed  
 **Priority:** Real-time Multiplayer UX

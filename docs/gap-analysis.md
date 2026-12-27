@@ -1,5 +1,7 @@
 # Plan: Fix Gaps 1-4 (Cardless Enforcement, Deck Recycling, Anomaly Skip, Real-Time Updates)
 
+> Design record. Verify current behavior using the [code and contracts index](README.md).
+
 ## Context
 
 The Clojure Kadi implementation has all core card mechanics working, but 4 gaps remain compared to the Elixir spec. Cardless players aren't forced to draw, the deck doesn't auto-recycle on draw, the game can get stuck when the deck is exhausted, and the game play page has no real-time updates (players must manually reload).

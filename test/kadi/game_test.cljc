@@ -1588,6 +1588,12 @@
             "Turn advances counter-clockwise to player 2")))))
 
 (deftest play-view-test
+  (testing "lobby view-model does not expose a turn before the game starts"
+    (let [vm (game/play-view (assoc (make-test-game) :status :lobby) 1)]
+      (is (= :lobby (:mode vm)))
+      (is (false? (:my-turn? vm)))
+      (is (false? (:poll? vm)))))
+
   (testing "normal turn view-model"
     (let [vm (game/play-view (make-test-game) 1)]
       (is (true? (:my-turn? vm)))
@@ -1612,7 +1618,7 @@
       (is (= :penalty (get-in mine [:banner :kind])))
       (is (= 2 (:penalty-draw-count mine)))
       (is (true? (:penalty? mine)))
-      (is (str/includes? (get-in mine [:banner :text]) "Play two to block"))
+      (is (str/includes? (get-in mine [:banner :text]) "Play two or Ace to block"))
       (is (str/includes? (get-in theirs [:banner :text]) "Waiting for"))))
 
   (testing "select-suit and suit-selected banners"
@@ -1636,6 +1642,18 @@
     (let [vm (game/play-view (-> (make-test-game)
                                   (game/update-player 1 #(assoc % :status :cardless))) 1)]
       (is (= :cardless (:mode vm)))))
+
+  (testing "a final question must be answered even when the player is cardless"
+    (doseq [rank ["Q" "8"]]
+      (let [card {:suit :hearts :rank rank}
+            state (-> (make-test-game)
+                      (clear-hand 1)
+                      (give-card 1 card)
+                      (set-top-card {:suit :hearts :rank "9"}))
+            played (:ok (game/play-cards-cmd state 1 [card] :declare-kadi? true))
+            vm (game/play-view played 1)]
+        (is (= :cardless (:my-status vm)))
+        (is (= :answer (:mode vm))))))
 
   (testing "finished game names the winner"
     (let [state (-> (make-test-game)

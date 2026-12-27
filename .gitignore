@@ -41,10 +41,12 @@ Thumbs.db
 
 # Test output
 .kaocha/
+test-results/
 
 # Node / shadow-cljs
 node_modules/
 .shadow-cljs/
+public/js/
 
 # Logs
 *.log

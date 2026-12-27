@@ -9,7 +9,7 @@
 
 (defn start-server
   "Start the development server and initialize the database."
-  ([] (start-server 3000))
+  ([] (start-server 4000))
   ([port]
    (start-server port "127.0.0.1"))
   ([port host]
@@ -30,7 +30,7 @@
 
 (defn restart-server
   "Restart the development server."
-  ([] (restart-server 3000))
+  ([] (restart-server 000))
   ([port]
    (restart-server port "127.0.0.1"))
   ([port host]
@@ -43,7 +43,7 @@
   []
   (println "\n=== Kadi Development REPL ===")
   (println "Server Management:")
-  (println "  (start-server)          - Start the server on port 3000")
+  (println "  (start-server)          - Start the server on port 4000")
   (println "  (start-server port)     - Start the server on specified port")
   (println "  (stop-server)           - Stop the server")
   (println "  (restart-server)        - Restart the server")

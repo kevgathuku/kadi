@@ -1,5 +1,7 @@
 # Test Database Isolation Issue & Solution
 
+> Design record. Verify current behavior using the [code and contracts index](README.md).
+
 ## Problem Summary
 
 Tests in `kadi.db-test` were creating games in the production database (`kadi.db`) instead of the test database (`test-kadi.db`), despite having test fixtures in place. Each test run leaked 3 games to the production database.

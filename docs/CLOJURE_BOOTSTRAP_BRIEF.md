@@ -1,5 +1,7 @@
 # Kadi Card Game - Clojure Implementation Bootstrap Brief
 
+> Design record. Verify current behavior using the [code and contracts index](README.md).
+
 > A comprehensive specification for rebuilding the Kadi card game in Clojure, incorporating all lessons learned from the Elixir/Phoenix/LiveView implementation.
 
 ## 1. Project Overview

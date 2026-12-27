@@ -1,5 +1,7 @@
 # King Card Feature (Feature 006)
 
+> Historical specification. Verify current behavior using the [code and contracts index](README.md).
+
 **Status**: ✅ Production Ready  
 **Version**: 1.0.0  
 **Specification**: `/specs/006-king-card/`

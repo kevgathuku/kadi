@@ -1,4 +1,6 @@
 ```mermaid
+
+> Historical specification. Verify current behavior using the [code and contracts index](README.md).
 flowchart TD
     S([*]) -->|game-created| Lobby
     Lobby -->|join-game| Lobby

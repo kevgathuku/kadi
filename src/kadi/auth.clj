@@ -14,7 +14,7 @@
 (def ^:private token-byte-length 32)
 
 (defn- base-url []
-  (or (System/getenv "BASE_URL") "http://localhost:3000"))
+  (or (System/getenv "BASE_URL") "http://localhost:4000"))
 
 (defn- dev-mode? []
   (not= "production" (System/getenv "ENV")))

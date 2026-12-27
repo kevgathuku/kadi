@@ -3,8 +3,30 @@
 ;; server) and JVM-only tests stay .clj and are invisible to this build:
 ;; :ns-regexp selects only the two portable test namespaces.
 {:source-paths ["src" "test"]
- :dependencies [[metosin/malli "0.16.1"]]
+ :dependencies [[metosin/malli "0.16.1"]
+                [metosin/reitit-frontend "0.11.0"]
+                [reagent "2.0.1"]]
+ ;; 8080 is taken by a local nginx on dev machines; the shadow static
+ ;; server lives here instead. `watch` alone then serves + rebuilds.
+ :dev-http {8901 "public"}
  :builds
  {:test {:target :node-test
          :output-to "target/node-test.js"
-         :ns-regexp "kadi\\.(game-test|validation-test)"}}}
+         :ns-regexp "kadi\\.(game-test|validation-test)"}
+  :app {:target :browser
+         :output-dir "public/js"
+         :asset-path "/js"
+         ;; Public-safe values (publishable key ships in client bundles by
+         ;; design; RLS is the boundary). One project = one set.
+         ;; NOTE: keys must be strings. Symbol keys get comp/munge applied,
+         ;; which rewrites / as _SLASH_ and never matches the goog.define id.
+         ;; kadi.build-hooks/check-config fails the build if these go blank.
+         :closure-defines {"kadi.client.config.SUPABASE_URL" "https://fpnkujujbryatmdgubpd.supabase.co"
+                           "kadi.client.config.SUPABASE_ANON_KEY" "sb_publishable_P47yP7rlcSxf37iM24fLLg_w35Cl1QJ"}
+         ;; Local dev overrides: point at local Kong + MailPit.
+         ;; `watch`/`compile` uses these; `release` falls through to cloud.
+         :dev {:closure-defines {"kadi.client.config.SUPABASE_URL" "http://127.0.0.1:55321"
+                                  "kadi.client.config.SUPABASE_ANON_KEY" "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0"}}
+         ;; Runs in :configure (stage comes from the defn metadata).
+         :build-hooks [[kadi.build-hooks/check-config]]
+         :modules {:main {:init-fn kadi.client.app/init}}}}}
