@@ -16,7 +16,7 @@
             [kadi.game :as game]))
 
 (defonce app-state
-  (r/atom {:view :loading :user-id nil :email nil :username nil :email-input "" :username-input ""
+  (r/atom {:view :loading :auth-pending? true :user-id nil :email nil :username nil :email-input "" :username-input ""
            :notice nil :game nil :hand [] :my-status "normal" :my-seat 0
            :player-count 1 :selected [] :code "" :declare? false :maintain? false}))
 
@@ -292,36 +292,41 @@
               (navigate! :choose-username)))))
 
 (defn init-auth! []
-  (unwrap (.getSession (.-auth db/client))
-          (fn [data]
-            ;; getSession returns {session: {user: {id, email}}}; unwrap passes
-            ;; the `data` field, so the user lives at (:user (:session data)).
-            (let [user (get-in data [:session :user])]
-              (if user
-                (do (swap! app-state assoc :user-id (:id user) :email (:email user))
-                    (fetch-profile! (:id user))
-                    (when (#{:home :games} (:view @app-state)) (fetch-games!)))
-                (swap! app-state assoc :user-id nil :email nil :view :signin)))))
+  (-> (unwrap (.getSession (.-auth db/client))
+              (fn [data]
+                (when-let [{:keys [id email]} (get-in data [:session :user])]
+                  (swap! app-state assoc :user-id id :email email)
+                  (fetch-profile! id)
+                  (let [{:keys [view game-code]} @app-state]
+                    (case view
+                      (:home :games) (fetch-games!)
+                      :game (load-game! game-code)
+                      nil)))))
+      (.finally #(swap! app-state assoc :auth-pending? false)))
   (.onAuthStateChange
    (.-auth db/client)
    (fn [event session]
      (let [session (js->clj session :keywordize-keys true)
            user (:user session)]
-       (cond
-         user
-         ;; Only act on a fresh sign-in; INITIAL_SESSION is handled by
-         ;; getSession above, and TOKEN_REFRESHED must not reset :view
-         ;; mid-game.
-         (when (= "SIGNED_IN" event)
+       (case event
+         "SIGNED_IN"
+         (when (and user
+                    (not (:auth-pending? @app-state))
+                    (not= (:id user) (:user-id @app-state)))
            (swap! app-state assoc :user-id (:id user) :email (:email user))
-           (fetch-profile! (:id user))
-           (when (#{:home :games} (:view @app-state)) (fetch-games!)))
-         :else
-         ;; No session: just show sign-in. NEVER call do-signout! here —
-         ;; signOut fires another auth event, and calling it on every null
-         ;; session (e.g. INITIAL_SESSION when logged out) is an infinite
-         ;; loop that pegs the main thread and freezes the page.
-         (swap! app-state assoc :user-id nil :email nil :username nil :view :signin))))))
+           ;; Run Supabase queries after the auth callback releases its lock.
+           (js/setTimeout
+            (fn []
+              (fetch-profile! (:id user))
+              (let [{:keys [view game-code]} @app-state]
+                (case view
+                  (:home :games) (fetch-games!)
+                  :game (load-game! game-code)
+                  nil)))
+            0))
+         "SIGNED_OUT"
+         (swap! app-state assoc :user-id nil :email nil :username nil)
+         nil)))))
 
 ;; -- views (backend class names from game.css) -----------------------------------
 
@@ -374,7 +379,7 @@
         path (if (and hash (seq hash)) (subs hash 1) "/")
         match (rfc/match-by-path router path)
         {:keys [path-params data]} match
-        {:keys [view]} data
+        view (or (:view data) :home)
         code (:code path-params)
         prev-view (:view @app-state)
         prev-code (:game-code @app-state)]
@@ -385,7 +390,7 @@
          (case view
            :games (when (:user-id @app-state) (fetch-games!))
            :home (when (:user-id @app-state) (fetch-games!))
-           :game (when code (load-game! code))
+           :game (when (:user-id @app-state) (load-game! code))
            nil))
        0))))
 
@@ -765,29 +770,71 @@
           (with-out-str (pprint/pprint debug-state))]]]])))
 
 (defn check-email-view []
-  (let [email (:email @app-state)]
+  (let [email (:email-input @app-state)]
     [layout "Check Your Email"
      [:div.card
       [:h2 "Check your email"]
-      [:p "We sent a sign-in link to " [:strong email]
+      [:p "We sent a sign-in link"
+       (when (seq email) [:<> " to " [:strong email]])
        ". Click the link in the email to sign in. The link expires in 30 minutes."]
       [:p [:a {:href "#" :on-click (fn [e] (.preventDefault e) (navigate! :signin))} "Didn't receive it? Try again"]]]]))
 
 ;; Form-2 component: inner fn runs each render and dereferences @app-state,
 ;; so Reagent tracks it and re-renders on atom changes.
+(defn landing-view []
+  [:div.kadi-landing
+   [:header.landing-header.landing-wrap
+    [:a.landing-brand {:href "#/"} [:span {:aria-hidden true} "♠"] " Kadi"]
+    [:a.landing-nav-link {:href "#/signin"} "Sign in"]]
+   [:main
+    [:section.landing-hero
+     [:div.landing-wrap.landing-hero-grid
+      [:div
+       [:h1 "Play Kadi online"]
+       [:p.landing-intro "Kadi is a Kenyan multiplayer card game. Match cards by suit or rank, declare Kadi, and be the first to empty your hand with a legal finish."]
+       [:div.landing-actions
+        [:a.landing-cta {:href "#/signin"} "Sign in to play"]
+        [:a.landing-rules-link {:href "#how-to-play"} "How to play"]]
+       [:p.landing-email "We’ll email you a sign-in link."]]
+      [:figure.landing-example
+       [:div.landing-cards {:aria-hidden true}
+        [:div [:span.landing-card "7" [:span "♥"]] [:span "Top card"]]
+        [:div [:span.landing-card "5" [:span "♥"]] [:span "Your play"]]]
+       [:figcaption "A five of hearts can follow a seven of hearts because both are hearts."]]]]
+    [:section.landing-wrap.landing-rules {:id "how-to-play" :aria-labelledby "rules-title"}
+     [:h2 {:id "rules-title"} "How to play"]
+     [:ol.landing-steps
+      [:li
+       [:h3 "Match or draw"]
+       [:p "On a regular turn, match the top card’s suit or rank. If you can’t play, draw a card and pass the turn."]]
+      [:li
+       [:h3 "Watch the action cards"]
+       [:p "An Ace can change the suit, a Jack skips, and a King reverses play. Twos and threes create draw penalties. Queens and eights are questions you need to answer."]]
+      [:li
+       [:h3 "Declare Kadi"]
+       [:p "Declare Kadi when the cards you’ll have left can finish in one legal play. Use that play to empty your hand and win."]]]]
+    [:section.landing-wrap.landing-join
+     [:div
+      [:h2 "Play with friends"]
+      [:p "Sign in, create a game, and share its code. If a friend already has a code, sign in and choose Join Game."]]
+     [:a.landing-cta {:href "#/signin"} "Sign in to play"]]]])
+
 (defn root-view []
   (fn []
-    (let [{:keys [view]} @app-state]
+    (let [{:keys [view user-id auth-pending?]} @app-state]
       (case view
         :loading [:p.loading "Loading…"]
         :signin [signin-view]
         :check-email [check-email-view]
-        :choose-username [choose-username-view]
-        :home [home-view]
-        :join [join-view]
-        :games [games-list-view]
-        :game [game-view]
-        [home-view]))))
+        (cond
+          auth-pending? [:p.loading "Loading…"]
+          (= view :home) (if user-id [home-view] [landing-view])
+          (nil? user-id) [signin-view]
+          :else (case view
+                  :choose-username [choose-username-view]
+                  :join [join-view]
+                  :games [games-list-view]
+                  :game [game-view]))))))
 
 ;; -- entry --------------------------------------------------------------------
 
@@ -803,6 +850,5 @@
   (set! (.-__kadi_booted js/window) true)
   (when (or (empty? config/supabase-url) (empty? config/supabase-anon-key))
     (swap! app-state assoc :notice "Missing SUPABASE_URL / SUPABASE_ANON_KEY at build time."))
-  (init-router!)
   (init-auth!)
   (start))
