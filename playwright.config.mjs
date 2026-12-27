@@ -14,9 +14,9 @@ export default defineConfig({
     ...devices['Desktop Chrome'],
   },
   webServer: {
-    command: 'npx shadow-cljs watch app',
+    command: 'rm -f public/js/main.js && npx shadow-cljs watch app',
     url: 'http://127.0.0.1:8901/js/main.js',
     reuseExistingServer: !process.env.CI,
-    timeout: 120_000,
+    timeout: 300_000,
   },
 });
