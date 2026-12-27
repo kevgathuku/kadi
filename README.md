@@ -65,6 +65,16 @@ the service key reported by `supabase status`. It refuses non-local Supabase
 URLs, removes its users and games, checks both rendered views after each move,
 and keeps Playwright traces plus a referee event log when a test fails.
 
+### GitHub Pages deployment
+
+`.github/workflows/pages.yml` builds the release client and deploys `public/`
+to [the GitHub Pages site](https://kevgathuku.github.io/kadi/#/) on pushes to
+`develop`. Project-relative assets keep the
+client working under GitHub Pages' `/kadi/` path. Supabase Auth must allow the
+deployed path as a redirect URL (`https://kevgathuku.github.io/kadi/**`) for
+magic-link sign-in. The auth callback uses `/kadi/` without a fragment so
+Supabase can process its session hash before the frontend router starts.
+
 ### Docker
 
 ```bash

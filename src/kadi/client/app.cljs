@@ -181,7 +181,10 @@
   (unwrap (.signInWithOtp (.-auth db/client)
                           (clj->js {:email email
                                     :options {:emailRedirectTo
-                                              (.-origin (.-location js/window))}}))
+                                              (let [location (.-location js/window)
+                                                    path (.-pathname location)]
+                                                (str (.-origin location)
+                                                     (when-not (= "/" path) path)))}}))
           (fn [_] (navigate! :check-email))))
 
 (defn do-signout! []

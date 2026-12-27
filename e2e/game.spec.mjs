@@ -38,6 +38,8 @@ const test = base.extend({
       const p2 = await addPlayer(run, browser, config, 'Player Two');
       await p1.page.goto('/');
       await p2.page.goto('/');
+      await expect(p1.page.getByText('Hi, Player One')).toBeVisible();
+      await expect(p2.page.getByText('Hi, Player Two')).toBeVisible();
       await expect(p1.page.getByRole('button', { name: 'Create Game' })).toBeVisible();
       await p1.page.getByRole('button', { name: 'Create Game' }).click();
       await expect(p1.page.locator('.game-code code')).toHaveText(/^[A-Z0-9]{6}$/);

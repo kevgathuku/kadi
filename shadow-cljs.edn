@@ -15,7 +15,7 @@
          :ns-regexp "kadi\\.(game-test|validation-test)"}
   :app {:target :browser
          :output-dir "public/js"
-         :asset-path "/js"
+         :asset-path "./js"
          ;; Public-safe values (publishable key ships in client bundles by
          ;; design; RLS is the boundary). One project = one set.
          ;; NOTE: keys must be strings. Symbol keys get comp/munge applied,
