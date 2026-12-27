@@ -15,7 +15,7 @@ export default defineConfig({
   },
   webServer: {
     command: 'npx shadow-cljs watch app',
-    url: 'http://127.0.0.1:8901/index.html',
+    url: 'http://127.0.0.1:8901/js/main.js',
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
   },
