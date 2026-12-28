@@ -43,10 +43,18 @@ const test = base.extend({
       await expect(p1.page.getByRole('button', { name: 'Create Game' })).toBeVisible();
       await p1.page.getByRole('button', { name: 'Create Game' }).click();
       await expect(p1.page.locator('.game-code code')).toHaveText(/^[A-Z0-9]{6}$/);
+      await expect(p1.page.getByRole('navigation', { name: 'Main navigation' })
+        .getByRole('link', { name: 'Kadi', exact: true })).toBeVisible();
       const code = await p1.page.locator('.game-code code').innerText();
       run.code = code;
       const { data: createdGame, error: createLookupError } = await admin.from('games').select('id').eq('short_code', code).maybeSingle();
       if (createLookupError || !createdGame) throw createLookupError ?? new Error(`Create Game did not persist code ${code}.`);
+      await p1.page.getByRole('link', { name: 'Kadi', exact: true }).click();
+      const lobbyRow = p1.page.getByRole('listitem').filter({ hasText: `Game ${code}` });
+      await expect(lobbyRow.getByText('Lobby', { exact: true })).toBeVisible();
+      await expect(lobbyRow.getByText('1 player', { exact: true })).toBeVisible();
+      await lobbyRow.getByRole('link', { name: `Continue game ${code}` }).click();
+      await expect(p1.page.locator('.game-code code')).toHaveText(code);
       await p2.page.getByRole('link', { name: 'Join Game' }).click();
       await p2.page.locator('#code').fill(code);
       await expect(p2.page.locator('#code')).toHaveValue(code);

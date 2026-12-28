@@ -330,25 +330,28 @@
 
 ;; -- views (backend class names from game.css) -----------------------------------
 
-(defn layout [title & body]
+(defn site-header []
   (let [{:keys [email username]} @app-state]
-    [:div
-     [:nav
-      [:div.flex-row
-       [:a {:href "#" :on-click (fn [e] (.preventDefault e) (navigate! :home))} [:strong "Kadi"]]
-       (when email
-         (list
-          ^{:key "nav-games"} [:a {:href "#" :on-click (fn [e] (.preventDefault e) (navigate! :games))} "My Games"]
-          ^{:key "nav-join"} [:a {:href "#" :on-click (fn [e] (.preventDefault e) (navigate! :join))} "Join Game"]))]
+    [:header.site-header
+     [:nav.site-nav.site-wrap {:aria-label "Main navigation"}
+      [:a.site-brand {:href "#/"} [:span {:aria-hidden true} "♠"] " Kadi"]
+      (when email
+        [:div.site-links
+         [:a.site-nav-link {:href "#/games"} "My Games"]
+         [:a.site-nav-link {:href "#/join"} "Join Game"]])
       (if email
-        [:div
-         [:span (str "Hi, " (or username email) " ")]
-         [:form {:class "inline"}
-          [:button.btn.btn-secondary {:type "button" :on-click do-signout!} "Sign out"]]]
-        [:a.btn.btn-primary {:href "#" :on-click (fn [e] (.preventDefault e) (navigate! :signin))} "Sign in"])]
-     (when-let [n (:notice @app-state)]
-       [:div.flash.flash-info n])
-     (into [:div] body)]))
+        [:div.site-account
+         [:span (str "Hi, " (or username email))]
+         [:button.btn.btn-secondary {:type "button" :on-click do-signout!} "Sign out"]]
+        [:a.site-nav-link {:href "#/signin"} "Sign in"])]]))
+
+(defn layout [_title & body]
+  [:div
+   [site-header]
+   (into [:main.app-content.site-wrap
+          (when-let [n (:notice @app-state)]
+            [:div.flash.flash-info n])]
+         body)])
 
 ;; -- reitit router ---------------------------------------------------------------
 ;; Routes: #/ (home), #/join, #/games, #/games/:id, #/signin, #/check-email
@@ -428,14 +431,26 @@
       [:button.btn.btn-primary {:on-click #(do-set-username! (:username-input @app-state))}
        "Save username"]]]))
 
-(defn game-label
-  "Format game for list display: Game JTALS3 (2 players) - live"
-  [g]
-  (let [status (:status g)
-        player-count (:player-count g)]
-    (str "Game " (:short_code g)
-         (when (pos? (or player-count 0)) (str " (" player-count " players)"))
-         (when status (str " - " (name (keyword status)))))))
+(defn game-list-item [{:keys [short_code status player-count]}]
+  (let [finished? (= "finished" status)
+        action (if finished? "View" "Continue")
+        status-label (case status
+                       "lobby" "Lobby"
+                       "live" "In progress"
+                       "finished" "Finished"
+                       nil)]
+    [:li.game-list-item
+     [:div
+      [:strong.game-list-title (str "Game " short_code)]
+      [:div.game-list-meta
+       (when status-label
+         [:span.game-list-status {:class (str "is-" status)} status-label])
+       (when (pos? (or player-count 0))
+         [:span (str player-count (if (= player-count 1) " player" " players"))])]]
+     [:a.btn.game-list-action {:class (if finished? "btn-secondary" "btn-primary")
+                               :href (str "#/games/" short_code)
+                               :aria-label (str action " game " short_code)}
+      action]]))
 
 (defn home-view []
   (let [{:keys [active-games]} @app-state]
@@ -452,9 +467,7 @@
         [:ul.game-list
          (for [g active-games]
            ^{:key (:id g)}
-           [:li
-            [:a {:href "#" :on-click (fn [e] (.preventDefault e) (navigate! :game {:code (:short_code g)}))}
-             (game-label g)]])]])]))
+           [game-list-item g])]])]))
 
 (defn join-view []
   (let [code (:code @app-state)]
@@ -483,9 +496,7 @@
         [:ul.game-list
          (for [g active-games]
            ^{:key (:id g)}
-           [:li.flex-between
-            [:span (game-label g)]
-            [:a.btn.btn-primary {:href "#" :on-click (fn [e] (.preventDefault e) (navigate! :game {:code (:short_code g)}))} "Continue"]])]
+           [game-list-item g])]
         [:p "No active games. Create one!"])]
      (when (seq finished-games)
        [:div
@@ -495,9 +506,7 @@
          [:ul.game-list
           (for [g finished-games]
             ^{:key (:id g)}
-            [:li.flex-between
-             [:span (game-label g)]
-             [:a.btn.btn-secondary {:href "#" :on-click (fn [e] (.preventDefault e) (navigate! :game {:code (:short_code g)}))} "View"]])]]])]))
+            [game-list-item g])]]])]))
 
 (defn effect-class [t]
   (cond
@@ -629,7 +638,7 @@
                      :deck-count deck-count
                      :view {:mode mode :my-turn? my-turn? :current-player current-name :banner banner}}]
     (if (= mode :lobby)
-      [game-lobby-view]
+      [layout "Game Lobby" [game-lobby-view]]
       [layout (str "Game " short-code)
        [:div.game-content {:class (str (when my-turn? " is-active-turn")
                                        (when (and (not my-turn?) (not finished?)) " is-waiting"))}
@@ -783,12 +792,10 @@
 ;; so Reagent tracks it and re-renders on atom changes.
 (defn landing-view []
   [:div.kadi-landing
-   [:header.landing-header.landing-wrap
-    [:a.landing-brand {:href "#/"} [:span {:aria-hidden true} "♠"] " Kadi"]
-    [:a.landing-nav-link {:href "#/signin"} "Sign in"]]
+   [site-header]
    [:main
     [:section.landing-hero
-     [:div.landing-wrap.landing-hero-grid
+     [:div.site-wrap.landing-hero-grid
       [:div
        [:h1 "Play Kadi online"]
        [:p.landing-intro "Kadi is a Kenyan multiplayer card game. Match cards by suit or rank, declare Kadi, and be the first to empty your hand with a legal finish."]
@@ -801,7 +808,7 @@
         [:div [:span.landing-card "7" [:span "♥"]] [:span "Top card"]]
         [:div [:span.landing-card "5" [:span "♥"]] [:span "Your play"]]]
        [:figcaption "A five of hearts can follow a seven of hearts because both are hearts."]]]]
-    [:section.landing-wrap.landing-rules {:id "how-to-play" :aria-labelledby "rules-title"}
+    [:section.site-wrap.landing-rules {:id "how-to-play" :aria-labelledby "rules-title"}
      [:h2 {:id "rules-title"} "How to play"]
      [:ol.landing-steps
       [:li
@@ -813,7 +820,7 @@
       [:li
        [:h3 "Declare Kadi"]
        [:p "Declare Kadi when the cards you’ll have left can finish in one legal play. Use that play to empty your hand and win."]]]]
-    [:section.landing-wrap.landing-join
+    [:section.site-wrap.landing-join
      [:div
       [:h2 "Play with friends"]
       [:p "Sign in, create a game, and share its code. If a friend already has a code, sign in and choose Join Game."]]

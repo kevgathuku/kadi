@@ -551,26 +551,172 @@ input:checked + .playing-card {
   margin: 0;
 }
 
-/* Public homepage */
-body:has(.kadi-landing) {
+/* Shared browser presentation */
+.kadi-browser {
+  --primary: #172f25;
+  --primary-hover: #305841;
+  --paper: #f7f4eb;
+  --surface: #fffaf0;
+  --gold: #f4d686;
+  --neutral-50: #f1ede2;
+  --neutral-100: #e2dccf;
+  --neutral-300: #c2c7ba;
+  --suit-red: #9c2e38;
+  --suit-black: var(--primary);
+  --heading-font: Georgia, serif;
+  --table-background: radial-gradient(ellipse at 82% 50%, #305841, var(--primary) 70%);
+  color: var(--primary);
+  background: var(--paper);
+  line-height: 1.55;
   max-width: none;
   padding: 0;
-  background: #f7f4eb;
 }
 
-.kadi-landing {
-  --landing-ink: #172f25;
-  --landing-gold: #f4d686;
-  color: var(--landing-ink);
-  line-height: 1.55;
+.kadi-browser :is(h1, h2, h3, h4, h5, h6) {
+  font-family: var(--heading-font);
+  line-height: 1.15;
 }
 
-.landing-wrap {
+.site-wrap {
   width: min(70rem, 100% - 2.5rem);
   margin-inline: auto;
 }
 
-.landing-header,
+.site-nav {
+  flex-wrap: wrap;
+  gap: .25rem 1.25rem;
+  margin-bottom: 0;
+  padding-block: .65rem;
+  border: 0;
+}
+
+.site-brand {
+  font: bold 1.9rem/1 var(--heading-font);
+  white-space: nowrap;
+}
+
+.site-nav .site-nav-link {
+  display: inline-block;
+  padding: .4rem .55rem;
+  border-radius: .4rem;
+  background: var(--primary-light);
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.site-nav .site-nav-link:hover,
+.kadi-browser .btn-secondary:hover { background: #d7e5db; }
+
+.site-links,
+.site-account {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .25rem .75rem;
+}
+
+.site-links { margin-right: auto; }
+.site-account { justify-content: flex-end; text-align: right; max-width: 62%; }
+.site-account span { overflow-wrap: anywhere; min-width: 0; }
+.site-account button { white-space: nowrap; }
+
+.app-content {
+  width: min(50rem, 100% - 2.5rem);
+  padding-block: 1.5rem 3rem;
+}
+
+.site-header:has(+ .app-content) { border-bottom: 1px solid var(--neutral-100); }
+
+.app-content :is(a, button, input, summary):focus-visible,
+.site-nav :is(a, button):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+
+.app-content .card {
+  padding: clamp(1rem, 4vw, 1.5rem);
+}
+
+.app-content h2 { font-size: clamp(1.65rem, 4vw, 2.2rem); }
+.app-content h3 { font-size: 1.25rem; }
+.app-content :is(.card, .scoreboard) { background: var(--surface); }
+.app-content :is(.btn, input[type="email"], input[type="text"]) {
+  border-radius: .4rem;
+  font-family: inherit;
+}
+.app-content .btn-primary { font-weight: 650; }
+.kadi-browser .btn-secondary { background: var(--primary-light); color: var(--primary); }
+.app-content a:not(.btn) { color: var(--primary-hover); }
+.app-content a:not(.btn):hover { color: var(--primary); }
+.app-content a:not(.btn),
+.landing-rules-link {
+  font-weight: 650;
+  text-decoration-thickness: .08em;
+  text-underline-offset: .22em;
+}
+.app-content a:not(.btn):hover,
+.landing-rules-link:hover { text-decoration-thickness: .13em; }
+.app-content .flex-row { flex-wrap: wrap; }
+.app-content .flex-between { gap: .75rem; }
+
+.game-list .game-list-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem 1rem;
+  background: var(--paper);
+  border-radius: .5rem;
+}
+
+.game-list-title {
+  display: block;
+  font: bold 1.15rem/1.2 var(--heading-font);
+}
+
+.game-list-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .35rem .65rem;
+  margin-top: .35rem;
+  color: var(--neutral-700);
+  font-size: .875rem;
+}
+
+.game-list-status {
+  padding: .12rem .5rem;
+  border-radius: 999px;
+  background: var(--neutral-50);
+  color: var(--primary);
+  font-weight: 650;
+}
+
+.game-list-status.is-lobby { background: #f2e7ca; }
+.game-list-status.is-live { background: var(--primary-light); }
+.game-list-action { margin-left: auto; }
+
+.app-content .game-state-zone {
+  padding: 1rem;
+  border-radius: .75rem;
+  background: var(--table-background);
+}
+
+.app-content .game-meta { color: var(--surface); }
+.app-content .top-card,
+.app-content .playing-card {
+  border: 1px solid var(--neutral-300);
+  border-radius: .45rem;
+  background: var(--surface);
+  font-family: var(--heading-font);
+  font-weight: bold;
+}
+.app-content .top-card { box-shadow: 0 .4rem 1rem #11261a; }
+.app-content .playing-card.selected { background: var(--primary-light); border-color: var(--primary); }
+
+.kadi-landing {
+  color: var(--primary);
+}
+
 .landing-actions,
 .landing-join {
   display: flex;
@@ -579,24 +725,13 @@ body:has(.kadi-landing) {
   gap: 1rem 1.5rem;
 }
 
-.landing-header,
 .landing-join {
   justify-content: space-between;
 }
 
-.landing-header { padding-block: .65rem; }
-.landing-brand {
-  font: bold 1.9rem Georgia, serif;
-  text-decoration: none;
-}
-
-.landing-brand,
-.landing-nav-link { color: inherit; }
-.landing-nav-link { padding: .65rem .15rem; font-weight: 650; }
-
 .landing-hero {
-  background: radial-gradient(ellipse at 82% 50%, #305841, var(--landing-ink) 70%);
-  color: #fffaf0;
+  background: var(--table-background);
+  color: var(--surface);
 }
 
 .landing-hero-grid {
@@ -610,7 +745,6 @@ body:has(.kadi-landing) {
 .kadi-landing h1,
 .kadi-landing h2 {
   margin: 0;
-  font-family: Georgia, serif;
   line-height: 1.05;
   letter-spacing: -.025em;
 }
@@ -630,15 +764,15 @@ body:has(.kadi-landing) {
 .landing-cta {
   padding-inline: 1.15rem;
   border-radius: .4rem;
-  background: var(--landing-gold);
-  color: var(--landing-ink);
+  background: var(--gold);
+  color: var(--primary);
   text-decoration: none;
 }
 
 .landing-cta:hover { background: #f9e3aa; }
-.landing-rules-link { color: inherit; text-underline-offset: .25em; }
+.landing-rules-link { color: var(--gold); }
 .kadi-landing a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
-.landing-hero .landing-cta:focus-visible { outline-color: #fffaf0; }
+.landing-hero .landing-cta:focus-visible { outline-color: var(--surface); }
 .landing-email { margin-bottom: 0; font-size: .9rem; }
 
 .landing-example {
@@ -666,15 +800,14 @@ body:has(.kadi-landing) {
   margin-bottom: .65rem;
   border-radius: .5rem;
   box-shadow: 0 .4rem 1rem #11261a;
-  background: #fffaf0;
-  color: #9c2e38;
-  font: bold clamp(1.6rem, 4vw, 2.9rem)/1 Georgia, serif;
+  background: var(--surface);
+  color: var(--suit-red);
+  font: bold clamp(1.6rem, 4vw, 2.9rem)/1 var(--heading-font);
 }
 
 .landing-example figcaption {
   max-width: 30ch;
   margin: 1.25rem auto 0;
-  color: #fffaf0;
   font-size: .95rem;
 }
 
@@ -693,15 +826,16 @@ body:has(.kadi-landing) {
 .landing-steps li::marker { font-weight: bold; }
 
 .landing-join {
-  border-top: 1px solid #c2c7ba;
+  border-top: 1px solid var(--neutral-300);
   padding-block: 2rem 3rem;
 }
 
 .landing-join p { margin-bottom: 0; max-width: 58ch; }
-.landing-join .landing-cta { background: var(--landing-ink); color: #fffaf0; }
-.landing-join .landing-cta:hover { background: #305841; }
+.landing-join .landing-cta { background: var(--primary); color: var(--surface); }
+.landing-join .landing-cta:hover { background: var(--primary-hover); }
 
 @media (max-width: 44rem) {
   .landing-hero-grid,
   .landing-steps { grid-template-columns: 1fr; }
+  .site-account { max-width: 100%; margin-left: auto; }
 }
